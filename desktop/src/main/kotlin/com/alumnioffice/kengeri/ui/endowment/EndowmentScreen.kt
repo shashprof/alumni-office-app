@@ -21,6 +21,8 @@ import com.alumnioffice.kengeri.platform.NavHostController
 import com.alumnioffice.kengeri.comms.Messaging
 import com.alumnioffice.kengeri.container
 import com.alumnioffice.kengeri.data.Contribution
+import com.alumnioffice.kengeri.data.now
+import com.alumnioffice.kengeri.data.Disbursement
 import com.alumnioffice.kengeri.data.EndowmentFund
 import com.alumnioffice.kengeri.ui.common.EmptyState
 import com.alumnioffice.kengeri.ui.common.ScreenScaffold
@@ -48,6 +50,7 @@ fun EndowmentScreen(nav: NavHostController) {
     val ins by c.db.funds().observeContributionTotals().collectAsStateWithLifecycle(emptyList())
     val outs by c.db.funds().observeDisbursementTotals().collectAsStateWithLifecycle(emptyList())
     val contributions by c.db.funds().observeContributions().collectAsStateWithLifecycle(emptyList())
+    val disbursements by c.db.funds().observeDisbursements().collectAsStateWithLifecycle(emptyList())
     val donors by c.db.funds().observeTopDonors(5).collectAsStateWithLifecycle(emptyList())
     val alumni by c.db.alumni().observeAll().collectAsStateWithLifecycle(emptyList())
     val depts by c.db.departments().observeAll().collectAsStateWithLifecycle(emptyList())
@@ -69,7 +72,11 @@ fun EndowmentScreen(nav: NavHostController) {
     val chartLabels = months.map { it.format(DateTimeFormatter.ofPattern("MMM yy")) }
 
     var newFund by remember { mutableStateOf(false) }
-    var newContribution by remember { mutableStateOf(false) }
+    var gift by remember { mutableStateOf<Contribution?>(null) }
+    var payout by remember { mutableStateOf<Disbursement?>(null) }
+    val defaultFundId = funds.firstOrNull()?.id ?: GENERAL_FUND.id
+    /** Creates the general fund the first time something is entered without any fund set up. */
+    suspend fun ensureFund(id: String) { if (id == GENERAL_FUND.id && funds.none { it.id == id }) c.db.funds().upsertFund(GENERAL_FUND.copy(startDate = com.alumnioffice.kengeri.util.today(), updatedAt = now())) }
     var menu by remember { mutableStateOf(false) }
 
     val exporter = rememberSaveFile { uri: Uri? ->
@@ -103,9 +110,9 @@ fun EndowmentScreen(nav: NavHostController) {
             }
         },
         fab = {
-            if (funds.isNotEmpty()) ExtendedFloatingActionButton(
-                onClick = { newContribution = true },
-                icon = { Icon(Icons.Filled.VolunteerActivism, null) }, text = { Text("Record gift") },
+            ExtendedFloatingActionButton(
+                onClick = { gift = Contribution(fundId = defaultFundId, donorName = "", amount = 0.0, date = "") },
+                icon = { Icon(Icons.Filled.VolunteerActivism, null) }, text = { Text("Enter contribution") },
             )
         },
     ) { pad ->
@@ -121,10 +128,27 @@ fun EndowmentScreen(nav: NavHostController) {
                     Kpi("Disbursed", rupeesShort(disbursed), Modifier.weight(1f))
                     Kpi("Donors", "$donorCount", Modifier.weight(1f))
                 }
+                Spacer(Modifier.height(12.dp))
+                OutlinedCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text("Manual entry", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text("Type in gifts received and payments made (scholarships, awards, other expenses), with date, mode and receipt number.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { gift = Contribution(fundId = defaultFundId, donorName = "", amount = 0.0, date = "") }, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Filled.Add, null); Spacer(Modifier.width(4.dp)); Text("Contribution")
+                            }
+                            OutlinedButton(onClick = { payout = Disbursement(fundId = defaultFundId, beneficiary = "", amount = 0.0, date = "") }, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Filled.Remove, null); Spacer(Modifier.width(4.dp)); Text("Disbursement")
+                            }
+                        }
+                    }
+                }
                 SectionTitle("Contributions, last 12 months")
                 OutlinedCard { MonthlyBars(chartLabels, chartValues, Modifier.padding(16.dp)) }
                 SectionTitle("Funds")
-                if (funds.isEmpty()) EmptyState("No funds yet. Create one from the ⋮ menu, e.g. a batch scholarship or a memorial award.")
+                if (funds.isEmpty()) EmptyState("No funds yet. Create one from the ⋮ menu (e.g. a batch scholarship or a memorial award), or just enter a contribution: it goes to a General Alumni Fund.")
             }
             items(funds, key = { it.id }) { f ->
                 FundCard(f, inMap[f.id] ?: 0.0, outMap[f.id] ?: 0.0, depts.firstOrNull { it.id == f.departmentId }?.name) { nav.navigate("fund/${f.id}") }
@@ -139,22 +163,36 @@ fun EndowmentScreen(nav: NavHostController) {
                     }
                 }
             }
-            if (contributions.isNotEmpty()) item { SectionTitle("Recent contributions") }
-            items(contributions.take(10), key = { "c" + it.id }) { x ->
+            if (contributions.isNotEmpty()) item { SectionTitle("Recent contributions (tap to edit)") }
+            items(contributions.take(15), key = { "c" + it.id }) { x ->
                 ListItem(
                     headlineContent = { Text(x.donorName) },
-                    supportingContent = { Text("${prettyDate(x.date)} · ${funds.firstOrNull { it.id == x.fundId }?.name ?: ""} · ${x.mode}") },
+                    supportingContent = { Text(listOf(prettyDate(x.date), funds.firstOrNull { it.id == x.fundId }?.name ?: "", x.mode, x.reference).filter { it.isNotBlank() }.joinToString(" · ")) },
                     trailingContent = { Text(rupees(x.amount), fontWeight = FontWeight.SemiBold) },
+                    modifier = Modifier.clickable { gift = x },
+                )
+            }
+            if (disbursements.isNotEmpty()) item { SectionTitle("Recent disbursements (tap to edit)") }
+            items(disbursements.take(15), key = { "d" + it.id }) { x ->
+                ListItem(
+                    headlineContent = { Text(x.beneficiary) },
+                    supportingContent = { Text(listOf(prettyDate(x.date), funds.firstOrNull { it.id == x.fundId }?.name ?: "", x.purpose).filter { it.isNotBlank() }.joinToString(" · ")) },
+                    trailingContent = { Text("− " + rupees(x.amount), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error) },
+                    modifier = Modifier.clickable { payout = x },
                 )
             }
         }
     }
 
     if (newFund) FundDialog(EndowmentFund(name = ""), depts, { f -> scope.launch { c.db.funds().upsertFund(f) } }, { newFund = false })
-    if (newContribution) ContributionDialog(
-        Contribution(fundId = funds.first().id, donorName = "", amount = 0.0, date = ""), funds, alumni,
-        { x -> scope.launch { c.db.funds().upsertContribution(x) } }, { newContribution = false },
-    )
+    gift?.let { g ->
+        ContributionDialog(g, funds, alumni, { x -> scope.launch { ensureFund(x.fundId); c.db.funds().upsertContribution(x); Messaging.toast(ctx, "Contribution saved") } }, { gift = null },
+            onDelete = if (g.amount > 0) ({ scope.launch { c.db.funds().upsertContribution(g.copy(deleted = true, updatedAt = now())) } }) else null)
+    }
+    payout?.let { p ->
+        DisbursementDialog(p, { x -> scope.launch { ensureFund(x.fundId); c.db.funds().upsertDisbursement(x); Messaging.toast(ctx, "Disbursement saved") } }, { payout = null },
+            funds = funds, onDelete = if (p.amount > 0) ({ scope.launch { c.db.funds().upsertDisbursement(p.copy(deleted = true, updatedAt = now())) } }) else null)
+    }
 }
 
 fun donationAppeal(s: com.alumnioffice.kengeri.data.Settings, fund: EndowmentFund?): String =

@@ -48,6 +48,63 @@ private fun fromDocx(bytes: ByteArray, keep: ActivityReport?, savePhoto: (ByteAr
     return base.withPhotos(names).copy(updatedAt = now(), deleted = false)
 }
 
+/** Builds a .pptx deck of [reports] on the office slide design and returns the file. */
+private fun buildSlides(ctx: Any, reports: List<ActivityReport>, office: String, template: ByteArray, loadPhotos: (List<String>) -> List<ReportDocx.Photo>, dir: File): File {
+    val items = reports.map { ReportPptx.Item(it, loadPhotos(it.photoList)) }
+    val title = if (reports.size == 1) reports[0].title.ifBlank { "Activity" } else "Alumni Activities"
+    val subtitle = "${reports.size} activities  ·  prepared ${prettyDate(com.alumnioffice.kengeri.util.today())}"
+    val bytes = ReportPptx.build(template, items, title, subtitle, office)
+    val base = if (reports.size == 1) ReportDrive.fileName(reports[0]).removeSuffix(".docx") else "Alumni Activities ${com.alumnioffice.kengeri.util.today()}"
+    return File(dir, "$base - slides.pptx").apply { writeBytes(bytes) }
+}
+
+/** What to do with a finished slide deck. */
+@Composable
+private fun SlidesReadyDialog(file: File, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = { if (busy == null) onDismiss() },
+        icon = { Icon(Icons.Filled.Slideshow, null) },
+        title = { Text("Slides ready") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(file.name, fontWeight = FontWeight.SemiBold)
+                Text("PowerPoint (.pptx) on the office slide design, with the photos and statistics of the activities. Open it to edit, download a copy, or save it to Google Drive.",
+                    style = MaterialTheme.typography.bodySmall)
+                busy?.let { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(it, style = MaterialTheme.typography.bodySmall) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                    OutlinedButton(onClick = { ReportFiles.open(ctx, file, ReportFiles.PPTX_MIME) }) { Text("Open") }
+                    OutlinedButton(onClick = {
+                        scope.launch {
+                            val msg = try { withContext(Dispatchers.IO) { ReportFiles.download(ctx, file, ReportFiles.PPTX_MIME) } } catch (e: Exception) { "Could not save: ${e.message}" }
+                            Messaging.toast(ctx, msg)
+                        }
+                    }) { Text("Download") }
+                    OutlinedButton(onClick = { ReportFiles.share(ctx, file, ReportFiles.PPTX_MIME) }) { Text("Share") }
+                }
+                Button(enabled = busy == null, modifier = Modifier.fillMaxWidth(), onClick = {
+                    scope.launch {
+                        busy = "Saving to Google Drive…"
+                        try {
+                            val token = ReportFiles.driveToken(ctx)
+                            if (token == null) Messaging.toast(ctx, "Sign in to Google Drive in Settings first")
+                            else {
+                                val id = ReportDrive.saveFile(token, file.name, file.readBytes(), ReportFiles.PPTX_MIME)
+                                Messaging.toast(ctx, "Saved to Google Drive › ${ReportDrive.FOLDER}")
+                                Messaging.openUrl(ctx, ReportDrive.link(id))
+                            }
+                        } catch (e: Exception) { Messaging.toast(ctx, "Failed: ${e.message}") }
+                        busy = null
+                    }
+                }) { Icon(Icons.Filled.CloudUpload, null); Spacer(Modifier.width(8.dp)); Text("Save to Google Drive") }
+            }
+        },
+        confirmButton = { TextButton(enabled = busy == null, onClick = onDismiss) { Text("Close") } },
+    )
+}
+
 @Composable
 fun ReportsScreen(nav: NavHostController) {
     val ctx = LocalContext.current
@@ -55,6 +112,10 @@ fun ReportsScreen(nav: NavHostController) {
     val scope = rememberCoroutineScope()
     val reports by c.db.reports().observeAll().collectAsStateWithLifecycle(emptyList())
     var q by remember { mutableStateOf("") }
+    var selecting by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf(setOf<String>()) }
+    var slides by remember { mutableStateOf<File?>(null) }
+    var making by remember { mutableStateOf(false) }
     val importDocx = rememberDocxPicker { bytes ->
         scope.launch {
             try {
@@ -68,11 +129,36 @@ fun ReportsScreen(nav: NavHostController) {
     val shown = reports.filter { q.isBlank() || it.title.contains(q, true) || it.activityType.contains(q, true) || it.dates.contains(q, true) }
 
     ScreenScaffold(
-        title = "Activity reports",
-        onBack = { nav.popBackStack() },
-        actions = { IconButton(onClick = importDocx) { Icon(Icons.Filled.FileOpen, "Import a .docx report") } },
+        title = if (selecting) "${selected.size} selected for slides" else "Activity reports",
+        onBack = { if (selecting) { selecting = false; selected = emptySet() } else nav.popBackStack() },
+        actions = {
+            if (selecting) {
+                TextButton(onClick = { selected = if (selected.size == shown.size) emptySet() else shown.map { it.id }.toSet() },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onPrimary)) { Text(if (selected.size == shown.size && shown.isNotEmpty()) "Clear" else "Select all") }
+            } else {
+                IconButton(enabled = reports.isNotEmpty(), onClick = { selecting = true; selected = shown.map { it.id }.toSet() }) { Icon(Icons.Filled.Slideshow, "Make slides of several activities") }
+                IconButton(onClick = importDocx) { Icon(Icons.Filled.FileOpen, "Import a .docx report") }
+            }
+        },
         fab = {
-            ExtendedFloatingActionButton(onClick = { nav.navigate("report/new/-") }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("New report") })
+            if (selecting) ExtendedFloatingActionButton(
+                onClick = {
+                    if (selected.isEmpty() || making) return@ExtendedFloatingActionButton
+                    making = true
+                    scope.launch {
+                        try {
+                            val chosen = reports.filter { it.id in selected }.reversed() // oldest first
+                            slides = withContext(Dispatchers.IO) {
+                                buildSlides(ctx, chosen, c.settings.officeName, ReportFiles.slidesTemplate(ctx), { ReportFiles.loadPhotos(ctx, it) }, ReportFiles.docsDir(ctx))
+                            }
+                            selecting = false; selected = emptySet()
+                        } catch (e: Exception) { Messaging.toast(ctx, "Could not make slides: ${e.message}") }
+                        making = false
+                    }
+                },
+                icon = { if (making) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Icon(Icons.Filled.Slideshow, null) },
+                text = { Text("Make slides (${selected.size})") },
+            ) else ExtendedFloatingActionButton(onClick = { nav.navigate("report/new/-") }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("New report") })
         },
     ) { pad ->
         LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp)) {
@@ -83,6 +169,8 @@ fun ReportsScreen(nav: NavHostController) {
                 OutlinedTextField(q, { q = it }, label = { Text("Search reports") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     leadingIcon = { Icon(Icons.Filled.Search, null) })
                 Spacer(Modifier.height(8.dp))
+                if (selecting) Text("Tick the activities to include. The deck gets an overview slide with totals and a chart, then slides with the details and photos of each activity.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 8.dp))
                 if (reports.isEmpty()) EmptyState("No reports yet. Tap New report, open an event and choose Create activity report, or import an existing .docx.")
             }
             items(shown, key = { it.id }) { r ->
@@ -93,13 +181,21 @@ fun ReportsScreen(nav: NavHostController) {
                         Text(listOf(r.activityType, r.dates, if (r.driveFileId.isNotBlank()) "On Drive" else "Not on Drive yet")
                             .filter { it.isNotBlank() }.joinToString(" · "))
                     },
-                    modifier = Modifier.clickable { nav.navigate("report/${r.id}/-") },
+                    trailingContent = { if (selecting) Checkbox(checked = r.id in selected, onCheckedChange = null) },
+                    modifier = Modifier.clickable {
+                        if (selecting) selected = if (r.id in selected) selected - r.id else selected + r.id
+                        else nav.navigate("report/${r.id}/-")
+                    },
                 )
                 HorizontalDivider()
             }
         }
     }
+    SlidesDialogHost(slides) { slides = null }
 }
+
+@Composable
+private fun SlidesDialogHost(file: File?, onDismiss: () -> Unit) { if (file != null) SlidesReadyDialog(file, onDismiss) }
 
 @Composable
 fun ReportEditScreen(nav: NavHostController, id: String, eventId: String) {
@@ -111,6 +207,7 @@ fun ReportEditScreen(nav: NavHostController, id: String, eventId: String) {
     var busy by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmReload by remember { mutableStateOf(false) }
+    var slides by remember { mutableStateOf<File?>(null) }
 
     LaunchedEffect(id, eventId) {
         if (id != "new") { r = c.db.reports().get(id); isNew = false; return@LaunchedEffect }
@@ -203,6 +300,14 @@ fun ReportEditScreen(nav: NavHostController, id: String, eventId: String) {
                         OutlinedButton(enabled = busy == null, onClick = {
                             task("Preparing the .docx…") { ReportFiles.share(ctx, buildFile(persist(rep))) }
                         }) { Icon(Icons.Filled.Share, null); Spacer(Modifier.width(6.dp)); Text("Share .docx") }
+                        OutlinedButton(enabled = busy == null, onClick = {
+                            task("Making slides…") {
+                                val saved = persist(rep)
+                                slides = withContext(Dispatchers.IO) {
+                                    buildSlides(ctx, listOf(saved), c.settings.officeName, ReportFiles.slidesTemplate(ctx), { ReportFiles.loadPhotos(ctx, it) }, ReportFiles.docsDir(ctx))
+                                }
+                            }
+                        }) { Icon(Icons.Filled.Slideshow, null); Spacer(Modifier.width(6.dp)); Text("Slides (.pptx)") }
                         if (rep.driveFileId.isNotBlank()) OutlinedButton(onClick = { Messaging.openUrl(ctx, ReportDrive.link(rep.driveFileId)) }) {
                             Icon(Icons.Filled.OpenInNew, null); Spacer(Modifier.width(6.dp)); Text("Open in Drive")
                         }
@@ -309,6 +414,7 @@ fun ReportEditScreen(nav: NavHostController, id: String, eventId: String) {
         }
     }
 
+    SlidesDialogHost(slides) { slides = null }
     if (confirmDelete) ConfirmDialog("Delete report?", "The report is removed from the app on all synced devices. Its copy on Google Drive is kept.",
         onConfirm = { scope.launch { c.db.reports().upsert(rep.copy(deleted = true, updatedAt = now())); nav.popBackStack() } },
         onDismiss = { confirmDelete = false })

@@ -3,7 +3,9 @@ package com.alumnioffice.kengeri.ui.alumni
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,6 +27,8 @@ import com.alumnioffice.kengeri.comms.Messaging
 import com.alumnioffice.kengeri.container
 import com.alumnioffice.kengeri.data.Alumni
 import com.alumnioffice.kengeri.data.AlumniCsv
+import com.alumnioffice.kengeri.data.now
+import com.alumnioffice.kengeri.ui.common.ConfirmDialog
 import com.alumnioffice.kengeri.ui.common.EmptyState
 import com.alumnioffice.kengeri.ui.common.ScreenScaffold
 import kotlinx.coroutines.launch
@@ -48,6 +52,10 @@ fun AlumniListScreen(nav: NavHostController, deptId: String) {
     var placementOnly by rememberSaveable { mutableStateOf(false) }
     var batchMenu by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
+    var selecting by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf(setOf<String>()) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    fun endSelection() { selecting = false; selected = emptySet() }
 
     val q = query.trim().lowercase()
     val filtered = list.filter { a ->
@@ -71,9 +79,18 @@ fun AlumniListScreen(nav: NavHostController, deptId: String) {
     }
 
     ScreenScaffold(
-        title = title,
-        onBack = { nav.popBackStack() },
+        title = if (selecting) "${selected.size} selected" else title,
+        onBack = { if (selecting) endSelection() else nav.popBackStack() },
         actions = {
+            if (selecting) {
+                val allShown = filtered.isNotEmpty() && filtered.all { it.id in selected }
+                IconButton(onClick = { selected = if (allShown) selected - filtered.map { it.id }.toSet() else selected + filtered.map { it.id } }) {
+                    Icon(if (allShown) Icons.Filled.Deselect else Icons.Filled.SelectAll, if (allShown) "Clear selection" else "Select all shown")
+                }
+                IconButton(enabled = selected.isNotEmpty(), onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, "Delete selected") }
+                return@ScreenScaffold
+            }
+            IconButton(onClick = { selecting = true }) { Icon(Icons.Filled.Checklist, "Select alumni") }
             IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(text = { Text("Import CSV here") }, onClick = { menu = false; importer.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel")) })
@@ -85,7 +102,12 @@ fun AlumniListScreen(nav: NavHostController, deptId: String) {
             }
         },
         fab = {
-            FloatingActionButton(onClick = { nav.navigate("alumniEdit/new/${if (all) "-" else deptId}") }) { Icon(Icons.Filled.PersonAdd, "Add") }
+            if (selecting) ExtendedFloatingActionButton(
+                onClick = { if (selected.isNotEmpty()) confirmDelete = true },
+                icon = { Icon(Icons.Filled.Delete, null) },
+                text = { Text("Delete ${selected.size}") },
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+            ) else FloatingActionButton(onClick = { nav.navigate("alumniEdit/new/${if (all) "-" else deptId}") }) { Icon(Icons.Filled.PersonAdd, "Add") }
         },
     ) { pad ->
         Column(Modifier.padding(pad)) {
@@ -108,20 +130,50 @@ fun AlumniListScreen(nav: NavHostController, deptId: String) {
                 FilterChip(selected = lectureOnly, onClick = { lectureOnly = !lectureOnly }, label = { Text("Guest lecture") })
                 FilterChip(selected = placementOnly, onClick = { placementOnly = !placementOnly }, label = { Text("Placement help") })
             }
+            if (selecting) Text("Tap alumni to select them, or use Select all. Then delete them in one go.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+            else Text("Tip: press and hold (right-click on PC) a name, or use the tick-list button, to select several alumni.",
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp))
             Text("${filtered.size} of ${list.size}", style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             if (filtered.isEmpty()) EmptyState(if (list.isEmpty()) "No alumni yet. Tap + to add, or import a CSV from the ⋮ menu." else "No matches")
             LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
                 items(filtered, key = { it.id }) { a ->
-                    AlumniRow(a, if (all) deptName[a.departmentId] else null) { nav.navigate("alumniEdit/${a.id}/-") }
+                    AlumniRow(
+                        a, if (all) deptName[a.departmentId] else null,
+                        selecting = selecting, checked = a.id in selected,
+                        onLongClick = { selecting = true; selected = selected + a.id },
+                    ) {
+                        if (selecting) selected = if (a.id in selected) selected - a.id else selected + a.id
+                        else nav.navigate("alumniEdit/${a.id}/-")
+                    }
                 }
             }
         }
     }
+    if (confirmDelete) ConfirmDialog(
+        "Delete ${selected.size} alumni?",
+        "They are removed from the database on this device and, after the next sync, on all synced devices. This cannot be undone from the app.",
+        confirm = "Delete ${selected.size}",
+        onConfirm = {
+            val gone = list.filter { it.id in selected }.map { it.copy(deleted = true, updatedAt = now()) }
+            scope.launch {
+                c.db.alumni().upsertAll(gone)
+                Messaging.toast(ctx, "Deleted ${gone.size} alumni")
+                endSelection()
+            }
+        },
+        onDismiss = { confirmDelete = false },
+    )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun AlumniRow(a: Alumni, dept: String?, onClick: () -> Unit) {
+fun AlumniRow(
+    a: Alumni, dept: String?,
+    selecting: Boolean = false, checked: Boolean = false, onLongClick: (() -> Unit)? = null,
+    onClick: () -> Unit,
+) {
     val ctx = LocalContext.current
     ListItem(
         headlineContent = { Text(a.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -130,8 +182,9 @@ fun AlumniRow(a: Alumni, dept: String?, onClick: () -> Unit) {
             val line2 = listOf(a.designation, a.organisation, a.city).filter { it.isNotBlank() }.joinToString(", ")
             Text(listOf(line1, line2).filter { it.isNotBlank() }.joinToString("\n"), maxLines = 2, overflow = TextOverflow.Ellipsis)
         },
+        leadingContent = if (selecting) { { Checkbox(checked = checked, onCheckedChange = { onClick() }) } } else null,
         trailingContent = {
-            Row {
+            if (!selecting) Row {
                 if (a.phone.isNotBlank()) IconButton(onClick = { Messaging.whatsApp(ctx, a.phone, "Dear ${a.name}, ") }) {
                     Icon(Icons.AutoMirrored.Filled.Chat, "WhatsApp")
                 }
@@ -140,6 +193,6 @@ fun AlumniRow(a: Alumni, dept: String?, onClick: () -> Unit) {
                 }
             }
         },
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = if (onLongClick != null) Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick) else Modifier.clickable(onClick = onClick),
     )
 }

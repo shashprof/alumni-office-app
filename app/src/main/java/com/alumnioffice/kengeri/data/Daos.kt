@@ -93,6 +93,9 @@ interface FundDao {
     @Query("SELECT * FROM contributions WHERE deleted = 0 AND fundId = :fundId ORDER BY date DESC")
     fun observeContributionsFor(fundId: String): Flow<List<Contribution>>
 
+    @Query("SELECT * FROM disbursements WHERE deleted = 0 ORDER BY date DESC, updatedAt DESC")
+    fun observeDisbursements(): Flow<List<Disbursement>>
+
     @Query("SELECT * FROM disbursements WHERE deleted = 0 AND fundId = :fundId ORDER BY date DESC")
     fun observeDisbursementsFor(fundId: String): Flow<List<Disbursement>>
 

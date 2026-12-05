@@ -111,9 +111,11 @@ fun FundDetailScreen(nav: NavHostController, fundId: String) {
         onConfirm = { scope.launch { c.db.funds().upsertFund(f.copy(deleted = true, updatedAt = now())); nav.popBackStack() } },
         onDismiss = { deleteFund = false })
     gift?.let { g ->
-        ContributionDialog(g, funds, alumni, { x -> scope.launch { c.db.funds().upsertContribution(x) } }, { gift = null })
+        ContributionDialog(g, funds, alumni, { x -> scope.launch { c.db.funds().upsertContribution(x) } }, { gift = null },
+            onDelete = if (g.amount > 0) ({ scope.launch { c.db.funds().upsertContribution(g.copy(deleted = true, updatedAt = now())) } }) else null)
     }
-    payout?.let { p -> DisbursementDialog(p, { x -> scope.launch { c.db.funds().upsertDisbursement(x) } }, { payout = null }) }
+    payout?.let { p -> DisbursementDialog(p, { x -> scope.launch { c.db.funds().upsertDisbursement(x) } }, { payout = null },
+        funds = funds, onDelete = if (p.amount > 0) ({ scope.launch { c.db.funds().upsertDisbursement(p.copy(deleted = true, updatedAt = now())) } }) else null) }
     thank?.let { x ->
         val donor: Alumni? = alumni.firstOrNull { it.id == x.alumniId }
         val msg = "Dear ${x.donorName},\n\nThank you for your generous contribution of ${rupees(x.amount)} to the ${f.name} " +

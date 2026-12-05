@@ -62,6 +62,7 @@ class Db(val store: Store) {
         }
         fun observeContributions(): Flow<List<Contribution>> = store.observe { x -> liveC(x).sortedWith(compareByDescending<Contribution> { it.date }.thenByDescending { it.updatedAt }) }
         fun observeContributionsFor(fundId: String): Flow<List<Contribution>> = store.observe { x -> liveC(x).filter { it.fundId == fundId }.sortedByDescending { it.date } }
+        fun observeDisbursements(): Flow<List<Disbursement>> = store.observe { x -> x.disbursements.filter { !it.deleted }.sortedWith(compareByDescending<Disbursement> { it.date }.thenByDescending { it.updatedAt }) }
         fun observeDisbursementsFor(fundId: String): Flow<List<Disbursement>> = store.observe { x -> x.disbursements.filter { !it.deleted && it.fundId == fundId }.sortedByDescending { it.date } }
         suspend fun upsertFund(item: EndowmentFund) = store.update { it.copy(funds = it.funds.upsert(listOf(item)) { x -> x.id }) }
         suspend fun upsertContribution(item: Contribution) = store.update { it.copy(contributions = it.contributions.upsert(listOf(item)) { x -> x.id }) }

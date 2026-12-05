@@ -21,10 +21,12 @@ import javax.imageio.ImageIO
 /** PC-specific file handling for activity reports (photos, template, opening .docx files). */
 object ReportFiles {
     const val DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    const val PPTX_MIME = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 
     fun photosDir(ctx: Any?): File = App.reportPhotosDir
     fun docsDir(ctx: Any?): File = File(App.dataDir, "reports").apply { mkdirs() }
     fun template(ctx: Any?): ByteArray = ReportFiles::class.java.getResourceAsStream("/report_template.docx")!!.use { it.readBytes() }
+    fun slidesTemplate(ctx: Any?): ByteArray = ReportFiles::class.java.getResourceAsStream("/slides_template.pptx")!!.use { it.readBytes() }
 
     /** Re-encodes any image as a JPEG of at most 1600 px, saves it, returns the file name. */
     fun savePhoto(ctx: Any?, bytes: ByteArray): String {
@@ -51,11 +53,18 @@ object ReportFiles {
     fun photoFile(ctx: Any?, name: String) = File(photosDir(ctx), name)
 
     /** Opens the .docx in Word (or whatever opens .docx on this PC) for free editing. */
-    fun open(ctx: Any?, file: File) {
-        try { Desktop.getDesktop().open(file) } catch (e: Exception) { Messaging.toast(null, "No app on this PC opens .docx files: ${e.message}") }
+    fun open(ctx: Any?, file: File, mime: String = DOCX_MIME) {
+        try { Desktop.getDesktop().open(file) } catch (e: Exception) { Messaging.toast(null, "No app on this PC opens .${file.extension} files: ${e.message}") }
     }
 
-    fun share(ctx: Any?, file: File) = Messaging.showInFolder(file)
+    fun share(ctx: Any?, file: File, mime: String = DOCX_MIME) = Messaging.showInFolder(file)
+
+    /** Asks where to save a copy (Downloads by default). */
+    fun download(ctx: Any?, file: File, mime: String): String {
+        val target = Files.save(file.name, "Save a copy") ?: return "Not saved"
+        file.copyTo(target, overwrite = true)
+        return "Saved: ${target.path}"
+    }
 
     suspend fun driveToken(ctx: Any?): String? = try { DesktopAuth.token() ?: DesktopAuth.signIn() } catch (e: Exception) { null }
 }

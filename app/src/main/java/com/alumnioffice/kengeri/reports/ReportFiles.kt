@@ -27,10 +27,12 @@ import java.io.File
 /** Phone-specific file handling for activity reports (photos, template, opening .docx files). */
 object ReportFiles {
     const val DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    const val PPTX_MIME = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 
     fun photosDir(ctx: Context): File = ctx.container.reportPhotosDir
     fun docsDir(ctx: Context): File = File(ctx.filesDir, "reports").apply { mkdirs() }
     fun template(ctx: Context): ByteArray = ctx.assets.open("report_template.docx").use { it.readBytes() }
+    fun slidesTemplate(ctx: Context): ByteArray = ctx.assets.open("slides_template.pptx").use { it.readBytes() }
 
     /** Re-encodes any image as a JPEG of at most 1600 px (upright), saves it, returns the file name. */
     fun savePhoto(ctx: Context, bytes: ByteArray): String {
@@ -68,15 +70,32 @@ object ReportFiles {
     fun photoFile(ctx: Context, name: String) = File(photosDir(ctx), name)
 
     /** Opens the .docx in Word, Google Docs or WPS for free editing. */
-    fun open(ctx: Context, file: File) {
+    fun open(ctx: Context, file: File, mime: String = DOCX_MIME) {
         val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", file)
-        val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, DOCX_MIME)
+        val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         try { ctx.startActivity(Intent.createChooser(i, "Open report with")) }
-        catch (e: Exception) { Messaging.toast(ctx, "Install Microsoft Word or Google Docs to open .docx files") }
+        catch (e: Exception) { Messaging.toast(ctx, "Install Microsoft Office, Google Docs or Google Slides to open this file") }
     }
 
-    fun share(ctx: Context, file: File) = Messaging.shareFile(ctx, file, DOCX_MIME, "Share report")
+    fun share(ctx: Context, file: File, mime: String = DOCX_MIME) = Messaging.shareFile(ctx, file, mime, "Share")
+
+    /** Copies the file into the phone's Downloads folder. Returns a short description of where it went. */
+    fun download(ctx: Context, file: File, mime: String): String {
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, file.name)
+                put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime)
+                put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS)
+            }
+            val uri = ctx.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("Downloads folder not available")
+            ctx.contentResolver.openOutputStream(uri)!!.use { out -> file.inputStream().use { it.copyTo(out) } }
+            return "Saved to Downloads: ${file.name}"
+        }
+        share(ctx, file, mime)
+        return "Choose where to save ${file.name}"
+    }
 
     suspend fun driveToken(ctx: Context): String? = DriveAuth.silentToken(ctx)
 }

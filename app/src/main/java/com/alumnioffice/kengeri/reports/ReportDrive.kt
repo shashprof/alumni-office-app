@@ -26,5 +26,12 @@ object ReportDrive {
         return drive.upload(folder, fileName(r), bytes, ReportFiles.DOCX_MIME, null).id
     }
 
+    /** Saves any file (e.g. slides) into the reports folder, replacing a file of the same name. Returns the Drive file id. */
+    suspend fun saveFile(token: String, name: String, bytes: ByteArray, mime: String): String {
+        val drive = DriveClient(token)
+        val folder = drive.findOrCreateFolder(FOLDER)
+        return drive.upload(folder, name, bytes, mime, drive.findFile(folder, name)?.id).id
+    }
+
     suspend fun download(token: String, fileId: String): ByteArray = DriveClient(token).download(fileId)
 }

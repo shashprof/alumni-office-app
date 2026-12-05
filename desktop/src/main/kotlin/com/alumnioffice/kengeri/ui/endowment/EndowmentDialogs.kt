@@ -45,6 +45,9 @@ fun FundDialog(fund: EndowmentFund, departments: List<Department>, onSave: (Endo
     )
 }
 
+/** Used when a gift or payout is entered before any fund has been set up. Fixed id so devices don't create duplicates. */
+val GENERAL_FUND = EndowmentFund(id = "fund-general", name = "General Alumni Fund", purpose = "Contributions not tied to a specific fund", updatedAt = 0)
+
 val PAYMENT_MODES = listOf("Bank transfer", "UPI", "Cheque", "Cash", "Online gateway", "Other")
 
 @Composable
@@ -54,6 +57,7 @@ fun ContributionDialog(
     alumni: List<Alumni>,
     onSave: (Contribution) -> Unit,
     onDismiss: () -> Unit,
+    onDelete: (() -> Unit)? = null,
 ) {
     var x by remember { mutableStateOf(initial.copy(date = initial.date.ifBlank { today() })) }
     var amount by remember { mutableStateOf(amountText(initial.amount)) }
@@ -63,10 +67,11 @@ fun ContributionDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Record contribution") },
+        title = { Text(if (onDelete != null) "Edit contribution" else "Enter contribution") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SelectField("Fund", x.fundId, funds.map { it.id to it.name }, { x = x.copy(fundId = it) })
+                SelectField("Fund", x.fundId, funds.ifEmpty { listOf(GENERAL_FUND) }.map { it.id to it.name }, { x = x.copy(fundId = it) })
+                Text("Type any donor: alumni, parent, company or well-wisher. Pick a suggestion to link an alumni record.", style = MaterialTheme.typography.labelSmall)
                 Field("Donor name *", x.donorName, { x = x.copy(donorName = it, alumniId = "") })
                 if (x.alumniId.isNotEmpty()) Text("Linked to alumni record ✓", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 if (suggestions.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -86,19 +91,31 @@ fun ContributionDialog(
                 onSave(x.copy(donorName = x.donorName.trim(), amount = amt, updatedAt = now())); onDismiss()
             }) { Text("Save") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = {
+            Row {
+                if (onDelete != null) TextButton(onClick = { onDelete(); onDismiss() }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        },
     )
 }
 
 @Composable
-fun DisbursementDialog(initial: Disbursement, onSave: (Disbursement) -> Unit, onDismiss: () -> Unit) {
+fun DisbursementDialog(
+    initial: Disbursement,
+    onSave: (Disbursement) -> Unit,
+    onDismiss: () -> Unit,
+    funds: List<EndowmentFund> = emptyList(),
+    onDelete: (() -> Unit)? = null,
+) {
     var x by remember { mutableStateOf(initial.copy(date = initial.date.ifBlank { today() })) }
     var amount by remember { mutableStateOf(amountText(initial.amount)) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Record disbursement") },
+        title = { Text(if (onDelete != null) "Edit disbursement" else "Enter disbursement") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (funds.size > 1 || (funds.isEmpty() && x.fundId == GENERAL_FUND.id)) SelectField("Paid from fund", x.fundId, funds.ifEmpty { listOf(GENERAL_FUND) }.map { it.id to it.name }, { x = x.copy(fundId = it) })
                 Field("Beneficiary (student / award winner) *", x.beneficiary, { x = x.copy(beneficiary = it) })
                 Field("Amount (₹) *", amount, { amount = it.filter { c -> c.isDigit() || c == '.' } }, keyboard = KeyboardType.Decimal)
                 DateField("Date", x.date, { x = x.copy(date = it) })
@@ -111,6 +128,11 @@ fun DisbursementDialog(initial: Disbursement, onSave: (Disbursement) -> Unit, on
                 onSave(x.copy(beneficiary = x.beneficiary.trim(), amount = amt, updatedAt = now())); onDismiss()
             }) { Text("Save") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = {
+            Row {
+                if (onDelete != null) TextButton(onClick = { onDelete(); onDismiss() }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        },
     )
 }

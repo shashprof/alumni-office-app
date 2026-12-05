@@ -108,6 +108,14 @@ Existing reports in the same format can be added with the import button on the r
 To change the template, replace `app/src/main/assets/report_template.docx` and
 `desktop/src/main/resources/report_template.docx` (placeholders such as `{{TITLE}}` mark the fields).
 
+### Slides (.pptx)
+
+In a report, **Slides (.pptx)** makes a deck for that activity. On the reports list, the slideshow
+button lets you tick several activities and **Make slides** for all of them, starting with an overview
+of totals. The design comes from `slides_template.pptx` (in `app/src/main/assets/` and
+`desktop/src/main/resources/`), made from the office's presentation template with
+`.github/scripts/make_slides_template.py`, which removes the sample slides and keeps the masters.
+
 ## Sync troubleshooting (phone ↔ PC)
 
 After **Sync now**, the app shows what it found, for example
