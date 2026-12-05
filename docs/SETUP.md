@@ -92,3 +92,17 @@ using the columns in `alumni_import_template.csv` (in the app: *Alumni › ⋮ �
 Column names are matched loosely (for example "Mobile", "Company", "Year of passing", "Date of birth"
 all work). Dates may be `yyyy-mm-dd`, `dd-mm-yyyy`, `dd/mm/yyyy` or `14 Jul 1998`. Then *Alumni › ⋮ ›
 Import CSV*. Re-importing updates people already present (matched by register number or e-mail).
+
+## Sync troubleshooting (phone ↔ PC)
+
+After **Sync now**, the app shows what it found, for example
+"Found 1 backup copy on Drive, last saved by Windows PC (OFFICE-PC)". If a device only ever sees its own
+copy, the two devices aren't seeing each other's files. Check:
+
+1. **Same Google account.** Every phone and the PC must sign in with the same office Google account.
+2. **Same Google Cloud project.** The Android client and the Desktop app client must be created in the
+   *same* project. The app uses the `drive.file` permission, which only lets an app see files that app
+   created, and Google treats clients in different projects as different apps.
+3. **Sync order.** Sync on the device that has the data first, then sync on the other device.
+4. In Testing mode, Google sign-ins expire after 7 days; if sync stops working after a week, press
+   *Connect & sync* again (or publish the app on the consent screen).

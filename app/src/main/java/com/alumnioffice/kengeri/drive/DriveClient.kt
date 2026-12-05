@@ -17,14 +17,14 @@ import java.util.concurrent.TimeUnit
 /** Minimal Google Drive v3 REST client (folder lookup, upload, download). */
 class DriveClient(private val token: String) {
 
-    @Serializable data class DFile(val id: String, val name: String = "", val modifiedTime: String? = null, val size: String? = null)
+    @Serializable data class DFile(val id: String, val name: String = "", val modifiedTime: String? = null, val size: String? = null, val parents: List<String> = emptyList())
     @Serializable private data class DList(val files: List<DFile> = emptyList())
 
     private val http = OkHttpClient.Builder().readTimeout(120, TimeUnit.SECONDS).writeTimeout(120, TimeUnit.SECONDS).build()
     private val json = Json { ignoreUnknownKeys = true }
     private val base = "https://www.googleapis.com/drive/v3/files"
     private val upload = "https://www.googleapis.com/upload/drive/v3/files"
-    private val fields = "id,name,modifiedTime,size"
+    private val fields = "id,name,modifiedTime,size,parents"
 
     private fun auth(b: Request.Builder) = b.header("Authorization", "Bearer $token")
 
@@ -61,6 +61,9 @@ class DriveClient(private val token: String) {
 
     suspend fun findFile(folderId: String, name: String): DFile? =
         list("'${esc(folderId)}' in parents and name = '${esc(name)}' and trashed = false").firstOrNull()
+
+    /** All non-trashed files with this name that the app can see, newest first. */
+    suspend fun findAllByName(name: String): List<DFile> = list("name = '${esc(name)}' and trashed = false")
 
     suspend fun listFolder(folderId: String): List<DFile> =
         list("'${esc(folderId)}' in parents and trashed = false")

@@ -30,6 +30,7 @@ data class BackupData(
     val opportunities: List<Opportunity> = emptyList(),
     val news: List<NewsPost> = emptyList(),
     val wishLogs: List<WishLog> = emptyList(),
+    val writtenBy: String = "",
 )
 
 /**
@@ -46,6 +47,7 @@ class BackupManager(private val context: Context) {
     companion object {
         const val FOLDER = "Alumni Office Backup"
         const val LATEST = "alumni_office_latest.zip"
+        val DEVICE = "Android phone ("+android.os.Build.MODEL+")"
     }
 
     suspend fun exportData() = BackupData(
@@ -117,33 +119,56 @@ class BackupManager(private val context: Context) {
         return n
     }
 
-    private suspend fun uploadAll(drive: DriveClient, folder: String) {
-        val zip = toZip(exportData())
-        drive.upload(folder, LATEST, zip, "application/zip", drive.findFile(folder, LATEST)?.id)
+    private suspend fun uploadAll(drive: DriveClient, folder: String, existingLatestId: String?) {
+        val zip = toZip(exportData().copy(writtenBy = DEVICE))
+        drive.upload(folder, LATEST, zip, "application/zip", existingLatestId)
         val snap = "alumni_office_${LocalDate.now()}.zip"
         drive.upload(folder, snap, zip, "application/zip", drive.findFile(folder, snap)?.id)
     }
 
+    /** Every copy of the backup this sign-in can see (normally one; more if two devices each started their own). */
+    private suspend fun remoteCopies(drive: DriveClient) = drive.findAllByName(LATEST)
+
+    private suspend fun mergeAll(drive: DriveClient, copies: List<DriveClient.DFile>): Pair<Int, List<String>> {
+        var changed = 0
+        val seen = mutableListOf<String>()
+        for (f in copies) {
+            val data = fromZip(drive.download(f.id))
+            changed += merge(data)
+            seen += (data.writtenBy.ifBlank { "a device" }) + " (" + (f.modifiedTime ?: "").take(16).replace('T', ' ') + " UTC)"
+        }
+        return changed to seen
+    }
+
+    private fun describe(seen: List<String>) =
+        if (seen.isEmpty()) "No backup from another device is visible on Drive yet"
+        else "Found ${seen.size} backup cop${if (seen.size == 1) "y" else "ies"} on Drive, last saved by " + seen.joinToString("; ")
+
     suspend fun backup(token: String): String {
         val drive = DriveClient(token)
-        uploadAll(drive, drive.findOrCreateFolder(FOLDER))
+        val copies = remoteCopies(drive)
+        val target = copies.firstOrNull()
+        val folder = target?.parents?.firstOrNull() ?: drive.findOrCreateFolder(FOLDER)
+        uploadAll(drive, folder, target?.id)
         return done("Backed up to Google Drive")
     }
 
     suspend fun restore(token: String): String {
         val drive = DriveClient(token)
-        val folder = drive.findOrCreateFolder(FOLDER)
-        val file = drive.findFile(folder, LATEST) ?: return done("No backup found on Drive yet")
-        val changed = merge(fromZip(drive.download(file.id)))
-        return done("Restored from Drive: $changed records updated")
+        val copies = remoteCopies(drive)
+        if (copies.isEmpty()) return done("No backup found on Drive. If another device has backed up, see 'Sync troubleshooting' in docs/SETUP.md")
+        val (changed, seen) = mergeAll(drive, copies)
+        return done("Restored: $changed records updated. ${describe(seen)}")
     }
 
     suspend fun sync(token: String): String {
         val drive = DriveClient(token)
-        val folder = drive.findOrCreateFolder(FOLDER)
-        val changed = drive.findFile(folder, LATEST)?.let { merge(fromZip(drive.download(it.id))) } ?: 0
-        uploadAll(drive, folder)
-        return done("Synced with Drive: $changed records pulled in, local copy uploaded")
+        val copies = remoteCopies(drive)
+        val (changed, seen) = mergeAll(drive, copies)
+        val target = copies.firstOrNull()
+        val folder = target?.parents?.firstOrNull() ?: drive.findOrCreateFolder(FOLDER)
+        uploadAll(drive, folder, target?.id)
+        return done("Synced: $changed records pulled in. ${describe(seen)}")
     }
 
     private fun done(msg: String): String {
