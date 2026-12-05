@@ -37,6 +37,10 @@ staff, so the ideas are adapted:
 * Reunions and networking events (IITMAA) → reunion events with batch-wise invitations and RSVP tracking.
 * Donations (SAAR, AlmaShines fundraising) → endowment funds, donation appeals with UPI or link, donor thank-you notes.
 
+## Windows desktop version
+
+The `desktop/` folder contains the same app for Windows PCs, sharing the Google Drive backup with the phones. See [desktop/README.md](desktop/README.md).
+
 ## Build the APK
 
 The easiest way is **Android Studio** (free):
