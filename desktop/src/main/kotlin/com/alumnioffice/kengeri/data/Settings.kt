@@ -45,6 +45,7 @@ class Settings(dir: File) {
     // Google Drive (desktop OAuth client)
     var driveClientId: String get() = str("driveClientId", ""); set(v) = put("driveClientId", v)
     var driveClientSecret: String get() = str("driveClientSecret", ""); set(v) = put("driveClientSecret", v)
+    var driveAccount: String get() = str("driveAccount", ""); set(v) = put("driveAccount", v)
     var driveRefreshToken: String get() = str("driveRefresh", ""); set(v) = put("driveRefresh", v)
     val driveConnected: Boolean get() = driveRefreshToken.isNotBlank()
     var driveAutoSync: Boolean get() = bool("driveAutoSync", false); set(v) = put("driveAutoSync", v.toString())

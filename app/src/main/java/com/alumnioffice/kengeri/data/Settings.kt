@@ -68,6 +68,9 @@ class Settings(context: Context) {
         get() = str("donationLink", ""); set(v) = put("donationLink", v)
 
     // ---- Google Drive ----
+    /** Google account used for Drive sync (chosen in Settings). */
+    var driveAccount: String
+        get() = str("driveAccount", ""); set(v) = put("driveAccount", v)
     var driveConnected: Boolean
         get() = prefs.getBoolean("driveConnected", false)
         set(v) = prefs.edit().putBoolean("driveConnected", v).apply()

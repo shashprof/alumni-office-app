@@ -1,5 +1,6 @@
 package com.alumnioffice.kengeri.ui.settings
 
+import android.accounts.AccountManager
 import android.app.Activity
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -53,6 +54,8 @@ fun SettingsScreen(nav: NavHostController) {
     var upi by remember { mutableStateOf(s.donationUpiId) }
     var link by remember { mutableStateOf(s.donationLink) }
     var driveOn by remember { mutableStateOf(s.driveConnected) }
+    var account by remember { mutableStateOf(s.driveAccount) }
+    var chosen by remember { mutableStateOf(0) }
     var autoSync by remember { mutableStateOf(s.driveAutoSync) }
     var lastSync by remember { mutableStateOf(s.lastSync to s.lastSyncMessage) }
 
@@ -86,8 +89,22 @@ fun SettingsScreen(nav: NavHostController) {
         } else Messaging.toast(ctx, "Google Drive access was not granted")
     }
 
+    // Lets the office pick (or change) the Google account used for Drive sync.
+    val chooser = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        val name = res.data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME)
+        if (res.resultCode == Activity.RESULT_OK && !name.isNullOrBlank()) {
+            if (name != s.driveAccount) { s.driveConnected = false; driveOn = false }
+            s.driveAccount = name; account = name
+            chosen++
+        }
+    }
+    fun chooseAccount() = chooser.launch(
+        AccountManager.newChooseAccountIntent(null, null, arrayOf("com.google"), null, null, null, null)
+    )
+
     fun drive(action: String) {
         pending = action
+        if (s.driveAccount.isBlank()) { chooseAccount(); return }
         scope.launch {
             try {
                 val r = DriveAuth.authorize(ctx)
@@ -102,6 +119,8 @@ fun SettingsScreen(nav: NavHostController) {
             }
         }
     }
+
+    LaunchedEffect(chosen) { if (chosen > 0) drive(pending) }
 
     val exportFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
         if (uri != null) scope.launch {
@@ -130,6 +149,10 @@ fun SettingsScreen(nav: NavHostController) {
                 else "Sign in with the office Google account to back up the database and flyers. Phones signed in to the same account stay in sync.",
                 style = MaterialTheme.typography.bodySmall,
             )
+            if (account.isNotBlank()) Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text("Google account: $account", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                TextButton(enabled = busy == null, onClick = { pending = "sync"; chooseAccount() }) { Text("Change account") }
+            }
             if (lastSync.first > 0) Text("Last: ${DateFormat.getDateTimeInstance().format(Date(lastSync.first))} — ${lastSync.second}", style = MaterialTheme.typography.labelSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(enabled = busy == null, onClick = { drive("sync") }, modifier = Modifier.weight(1f)) {

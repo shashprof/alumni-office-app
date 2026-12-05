@@ -1,6 +1,8 @@
 package com.alumnioffice.kengeri.drive
 
+import android.accounts.Account
 import android.content.Context
+import com.alumnioffice.kengeri.container
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
@@ -16,12 +18,15 @@ import kotlinx.coroutines.tasks.await
 object DriveAuth {
     const val DRIVE_FILE = "https://www.googleapis.com/auth/drive.file"
 
-    fun request(): AuthorizationRequest =
-        AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(DRIVE_FILE))).build()
+    fun request(account: String): AuthorizationRequest {
+        val b = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(DRIVE_FILE)))
+        if (account.isNotBlank()) b.setAccount(Account(account, "com.google"))
+        return b.build()
+    }
 
     /** Starts authorization. If the result hasResolution(), launch its pendingIntent for consent. */
     suspend fun authorize(context: Context): AuthorizationResult =
-        Identity.getAuthorizationClient(context).authorize(request()).await()
+        Identity.getAuthorizationClient(context).authorize(request(context.container.settings.driveAccount)).await()
 
     /** A token without UI, once the user has granted access. Null if consent is needed again. */
     suspend fun silentToken(context: Context): String? = try {

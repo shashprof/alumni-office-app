@@ -69,7 +69,7 @@ object DesktopAuth {
         try {
             val url = "https://accounts.google.com/o/oauth2/v2/auth?client_id=${enc(s.driveClientId.trim())}" +
                 "&redirect_uri=${enc(redirect)}&response_type=code&scope=${enc(SCOPE)}" +
-                "&code_challenge=$challenge&code_challenge_method=S256&state=$state&access_type=offline&prompt=consent"
+                "&code_challenge=$challenge&code_challenge_method=S256&state=$state&access_type=offline&prompt=${enc("select_account consent")}"
             Desktop.getDesktop().browse(URI(url))
             val q = withTimeout(5 * 60_000) { result.await() }
             if (q["state"] != state) throw IOException("Sign-in was not completed (state mismatch)")
@@ -80,6 +80,7 @@ object DesktopAuth {
                     .add("redirect_uri", redirect).add("grant_type", "authorization_code").add("code_verifier", verifier).build()
             )
             t.refresh_token?.let { s.driveRefreshToken = it }
+            s.driveAccount = accountEmail(t.access_token) ?: ""
             t.access_token
         } finally {
             server.stop(0)
@@ -98,7 +99,16 @@ object DesktopAuth {
         ).access_token
     }
 
-    fun signOut() { App.settings.driveRefreshToken = ""; cachedToken = null }
+    fun signOut() { App.settings.driveRefreshToken = ""; App.settings.driveAccount = ""; cachedToken = null }
+
+    /** The signed-in account's e-mail, shown in Settings. */
+    private fun accountEmail(token: String): String? = try {
+        val req = Request.Builder().url("https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)")
+            .header("Authorization", "Bearer $token").build()
+        http.newCall(req).execute().use { r ->
+            Regex("\"emailAddress\"\\s*:\\s*\"([^\"]+)\"").find(r.body?.string() ?: "")?.groupValues?.get(1)
+        }
+    } catch (e: Exception) { null }
 
     private fun tokenCall(body: FormBody): TokenResponse {
         val req = Request.Builder().url("https://oauth2.googleapis.com/token").post(body).build()

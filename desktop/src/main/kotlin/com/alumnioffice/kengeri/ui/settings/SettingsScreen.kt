@@ -111,7 +111,9 @@ fun SettingsScreen(nav: NavHostController) {
             Field("OAuth client ID", clientId, { clientId = it; s.driveClientId = it.trim() })
             OutlinedTextField(clientSecret, { clientSecret = it; s.driveClientSecret = it.trim() }, label = { Text("OAuth client secret") },
                 singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-            Text(if (driveOn) "Connected to Google Drive." else "Not connected yet. Sync now opens your browser to sign in.",
+            Text(if (driveOn) "Connected to Google Drive" + (s.driveAccount.takeIf { it.isNotBlank() }?.let { " as $it" } ?: "") +
+                    ". To switch to another Google account: Disconnect, then Connect & sync and pick the new account."
+                else "Not connected yet. Connect & sync opens your browser to choose the Google account.",
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             if (lastSync.first > 0) Text("Last: ${DateFormat.getDateTimeInstance().format(Date(lastSync.first))} — ${lastSync.second}", style = MaterialTheme.typography.labelSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
