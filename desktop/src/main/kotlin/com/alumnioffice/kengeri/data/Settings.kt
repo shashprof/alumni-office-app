@@ -40,7 +40,7 @@ class Settings(dir: File) {
     var lastBirthdayRun: String get() = str("lastBdRun", ""); set(v) = put("lastBdRun", v)
 
     var donationUpiId: String get() = str("upiId", ""); set(v) = put("upiId", v)
-    var donationLink: String get() = str("donationLink", ""); set(v) = put("donationLink", v)
+    var donationLink: String get() = str("donationLink", "https://feebook.southindianbank.com/FeeBookUser/org?id=655"); set(v) = put("donationLink", v)
     var donationAppeal: String get() = str("donationAppeal", com.alumnioffice.kengeri.util.DEFAULT_DONATION_APPEAL); set(v) = put("donationAppeal", v)
 
     // Google Drive (desktop OAuth client)
