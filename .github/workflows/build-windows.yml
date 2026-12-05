@@ -29,19 +29,32 @@ jobs:
         run: |
           ./gradlew --no-daemon classes
           export APPDATA=$RUNNER_TEMP/appdata
-          mkdir -p $APPDATA shots
+          export SKIKO_RENDER_API=SOFTWARE
+          mkdir -p $APPDATA/AlumniOffice shots
+          python3 ../.github/scripts/sample_data.py > $APPDATA/AlumniOffice/data.json
           Xvfb :99 -screen 0 1400x900x24 & sleep 2
           export DISPLAY=:99
           ./gradlew --no-daemon run > run.log 2>&1 &
           for i in $(seq 1 90); do xdotool search --name "Alumni Office" >/dev/null 2>&1 && break; sleep 2; done
           sleep 8
-          import -window root shots/01-home.png
-          # Navigation rail items are 56-80px apart from the top; click each in turn.
-          n=2
-          for y in 100 180 260 340 420 500 580 660 740; do
-            xdotool mousemove 40 $y click 1; sleep 3
-            import -window root shots/$(printf %02d $n)-page.png; n=$((n+1))
-          done
+          WID=$(xdotool search --name "Alumni Office" | head -1)
+          xdotool windowmove $WID 0 0; sleep 2
+          shot() { sleep 3; import -window root "shots/$1.png"; }
+          click() { xdotool mousemove $1 $2 click 1; }
+          shot 01-home
+          # Navigation rail (x=40): Alumni, Endowment, Birthdays, Events, Jobs, News, Mentors, Settings
+          click 40 100; shot 02-alumni
+          click 400 90; shot 03-all-alumni
+          click 400 230; shot 04-alumni-profile
+          click 40 160; shot 05-endowment
+          click 400 560; shot 06-fund-detail
+          click 40 220; shot 07-birthdays
+          click 40 280; shot 08-events
+          click 400 150; shot 09-event-detail
+          click 40 340; shot 10-jobs
+          click 40 400; shot 11-news
+          click 40 460; shot 12-mentors
+          click 40 520; shot 13-settings
           grep -iE "exception|error" run.log | head -50 || true
           cp run.log shots/run.log
       - name: Publish screenshots (pre-release, for checking)
