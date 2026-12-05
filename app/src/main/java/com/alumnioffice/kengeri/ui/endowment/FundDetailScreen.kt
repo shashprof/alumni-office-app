@@ -54,7 +54,7 @@ fun FundDetailScreen(nav: NavHostController, fundId: String) {
         onBack = { nav.popBackStack() },
         actions = {
             IconButton(onClick = {
-                Messaging.shareText(ctx, donationAppeal(c.settings.officeName, c.settings.donationUpiId, c.settings.donationLink, f))
+                Messaging.shareText(ctx, donationAppeal(c.settings, f))
             }) { Icon(Icons.Filled.Share, "Share appeal") }
             IconButton(onClick = { editFund = true }) { Icon(Icons.Filled.Edit, "Edit") }
             IconButton(onClick = { deleteFund = true }) { Icon(Icons.Filled.Delete, "Delete") }

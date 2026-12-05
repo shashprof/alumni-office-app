@@ -41,6 +41,7 @@ class Settings(dir: File) {
 
     var donationUpiId: String get() = str("upiId", ""); set(v) = put("upiId", v)
     var donationLink: String get() = str("donationLink", ""); set(v) = put("donationLink", v)
+    var donationAppeal: String get() = str("donationAppeal", com.alumnioffice.kengeri.util.DEFAULT_DONATION_APPEAL); set(v) = put("donationAppeal", v)
 
     // Google Drive (desktop OAuth client)
     var driveClientId: String get() = str("driveClientId", ""); set(v) = put("driveClientId", v)

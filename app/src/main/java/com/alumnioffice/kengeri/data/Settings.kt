@@ -66,6 +66,8 @@ class Settings(context: Context) {
         get() = str("upiId", ""); set(v) = put("upiId", v)
     var donationLink: String
         get() = str("donationLink", ""); set(v) = put("donationLink", v)
+    var donationAppeal: String
+        get() = str("donationAppeal", com.alumnioffice.kengeri.util.DEFAULT_DONATION_APPEAL); set(v) = put("donationAppeal", v)
 
     // ---- Google Drive ----
     /** Google account used for Drive sync (chosen in Settings). */

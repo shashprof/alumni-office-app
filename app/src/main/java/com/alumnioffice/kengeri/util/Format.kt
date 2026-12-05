@@ -49,3 +49,33 @@ fun fillTemplate(t: String, name: String, department: String, batch: Int?, offic
         .replace("{batch}", batch?.toString() ?: "")
         .replace("{office}", office)
         .replace("{organisation}", organisation)
+
+/** Default donation appeal. Placeholders: {link} {upi} {fund} {office}. A line whose placeholder is empty is left out. */
+val DEFAULT_DONATION_APPEAL = """Dear Alumna/Alumnus,
+
+As proud beneficiaries of the opportunities, education, and values imparted by our alma mater, we have the privilege of giving back to the institution that helped shape our personal and professional journeys.
+
+We invite you to contribute to the Alumni Fund and support initiatives that empower deserving students, strengthen academic excellence, and enrich the CHRIST community.
+
+Your contribution, regardless of the amount, will help create meaningful opportunities for current and future generations of students.
+
+We respectfully request your support. Please make your contribution through the link below:
+
+🔗 Contribute to the CHRIST Alumni Fund: {link}
+UPI ID: {upi}
+
+Every contribution, big or small, reflects the spirit of service and solidarity that defines the CHRIST alumni community.
+
+Together, let us strengthen the legacy of CHRIST and continue building a community of excellence, leadership, and impact.
+
+With gratitude,
+
+Office of Alumni Engagement
+CHRIST (Deemed to be University)"""
+
+fun fillDonationAppeal(template: String, office: String, upi: String, link: String, fundName: String): String {
+    val values = mapOf("{link}" to link.trim(), "{upi}" to upi.trim(), "{fund}" to fundName.trim(), "{office}" to office.trim())
+    return template.lines().filter { line -> values.none { (k, v) -> v.isEmpty() && line.contains(k) } }
+        .joinToString("\n") { line -> values.entries.fold(line) { acc, (k, v) -> acc.replace(k, v) } }
+        .replace(Regex("\n{3,}"), "\n\n").trim()
+}

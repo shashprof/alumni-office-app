@@ -95,7 +95,7 @@ fun EndowmentScreen(nav: NavHostController) {
                 DropdownMenuItem(text = { Text("New fund") }, leadingIcon = { Icon(Icons.Filled.Add, null) }, onClick = { menu = false; newFund = true })
                 DropdownMenuItem(text = { Text("Share donation appeal") }, leadingIcon = { Icon(Icons.Filled.Share, null) }, onClick = {
                     menu = false
-                    Messaging.shareText(ctx, donationAppeal(c.settings.officeName, c.settings.donationUpiId, c.settings.donationLink, null))
+                    Messaging.shareText(ctx, donationAppeal(c.settings, null))
                 })
                 DropdownMenuItem(text = { Text("Export contributions (CSV)") }, leadingIcon = { Icon(Icons.Filled.Download, null) }, onClick = {
                     menu = false; exporter.launch("endowment_contributions.csv")
@@ -157,14 +157,8 @@ fun EndowmentScreen(nav: NavHostController) {
     )
 }
 
-fun donationAppeal(office: String, upi: String, link: String, fund: EndowmentFund?): String = buildString {
-    append("Dear alumni,\n\n")
-    if (fund != null) append("Support the ${fund.name}${if (fund.purpose.isNotBlank()) " – ${fund.purpose}" else ""}.\n\n")
-    else append("Your contribution to our endowment funds supports scholarships, awards and student initiatives.\n\n")
-    if (link.isNotBlank()) append("Give online: $link\n")
-    if (upi.isNotBlank()) append("UPI ID: $upi\n")
-    append("\nThank you for staying connected.\n$office")
-}
+fun donationAppeal(s: com.alumnioffice.kengeri.data.Settings, fund: EndowmentFund?): String =
+    com.alumnioffice.kengeri.util.fillDonationAppeal(s.donationAppeal, s.officeName, s.donationUpiId, s.donationLink, fund?.name ?: "")
 
 @Composable
 fun Kpi(label: String, value: String, modifier: Modifier = Modifier, highlight: Boolean = false) {

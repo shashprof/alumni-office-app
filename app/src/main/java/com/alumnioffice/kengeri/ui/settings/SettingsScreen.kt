@@ -53,6 +53,7 @@ fun SettingsScreen(nav: NavHostController) {
     var hour by remember { mutableStateOf(s.birthdayHour) }
     var upi by remember { mutableStateOf(s.donationUpiId) }
     var link by remember { mutableStateOf(s.donationLink) }
+    var appeal by remember { mutableStateOf(s.donationAppeal) }
     var driveOn by remember { mutableStateOf(s.driveConnected) }
     var account by remember { mutableStateOf(s.driveAccount) }
     var chosen by remember { mutableStateOf(0) }
@@ -208,7 +209,10 @@ fun SettingsScreen(nav: NavHostController) {
             SectionTitle("Donations")
             Field("UPI ID for donations (optional)", upi, { upi = it; s.donationUpiId = it })
             Field("Online donation page link (optional)", link, { link = it; s.donationLink = it }, keyboard = KeyboardType.Uri)
-            Text("These are added to donation appeals shared from the Endowment tab.", style = MaterialTheme.typography.labelSmall)
+            Field("Donation appeal message", appeal, { appeal = it; s.donationAppeal = it }, singleLine = false, minLines = 8)
+            Text("Shared from Endowment › Share donation appeal and from each fund. Placeholders: {link} (donation page), {upi}, {fund}, {office}. A line whose placeholder is empty is left out, so set the donation link above.",
+                style = MaterialTheme.typography.labelSmall)
+            TextButton(onClick = { appeal = com.alumnioffice.kengeri.util.DEFAULT_DONATION_APPEAL; s.donationAppeal = appeal }) { Text("Reset appeal to the standard text") }
             Spacer(Modifier.height(48.dp))
         }
     }
