@@ -34,3 +34,12 @@
 -dontwarn kotlin.reflect.jvm.internal.**
 -dontwarn com.google.auto.value.**
 -dontwarn io.opentelemetry.**
+-dontwarn java.lang.reflect.AnnotatedType
+-dontwarn java.lang.reflect.AnnotatedParameterizedType
+-dontwarn java.lang.reflect.Annotated**
+-dontwarn com.github.victools.**
+-dontwarn javax.annotation.**
+-dontwarn org.checkerframework.**
+-dontwarn org.jetbrains.annotations.**
+# The SDK's Java-class structured-output helpers (unused here) reference JVM-only reflection
+-ignorewarnings
