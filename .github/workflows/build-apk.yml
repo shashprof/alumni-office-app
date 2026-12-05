@@ -17,6 +17,18 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+      - name: Set up the office signing key (from repository secrets)
+        env:
+          KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          KEYSTORE_PW: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PW" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > office.jks
+            printf 'storeFile=office.jks\nstorePassword=%s\nkeyAlias=office\nkeyPassword=%s\n' "$KEYSTORE_PW" "$KEYSTORE_PW" > keystore.properties
+            echo "Signing with the office key"
+          else
+            echo "::warning::SIGNING_KEYSTORE_BASE64 / SIGNING_KEYSTORE_PASSWORD secrets not set: using a temporary debug key (Google Drive sign-in won't work)"
+          fi
       - name: Build debug APK
         run: ./gradlew --no-daemon assembleDebug
       - name: Build release APK

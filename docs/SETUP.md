@@ -33,6 +33,10 @@ folder), not the rest of the Drive. No API key or secret is stored in the app.
      ```
      Keep `office.jks` and its passwords safe and out of Git (they're in `.gitignore`). Losing it means
      registering a new SHA-1 and reinstalling the app.
+   * GitHub builds: add two repository secrets (*Settings › Secrets and variables › Actions › New
+     repository secret*): `SIGNING_KEYSTORE_BASE64` (the keystore file as base64, e.g. `base64 -w0 office.jks`)
+     and `SIGNING_KEYSTORE_PASSWORD`. The workflow then signs every APK with that key (alias `office`,
+     key password = store password).
 5. *APIs & Services › Credentials › Create credentials › OAuth client ID* → type **Android**:
    * Package name: `com.alumnioffice.kengeri` (or whatever you set as `applicationId`).
    * SHA-1: from step 4. Add one Android client per signing key you use.
