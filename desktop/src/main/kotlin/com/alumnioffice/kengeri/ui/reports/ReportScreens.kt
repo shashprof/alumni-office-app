@@ -37,6 +37,8 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
 
 private fun stamp(ms: Long) = SimpleDateFormat("d MMM yyyy, h:mm a", Locale.getDefault()).format(Date(ms))
 
@@ -49,13 +51,65 @@ private fun fromDocx(bytes: ByteArray, keep: ActivityReport?, savePhoto: (ByteAr
 }
 
 /** Builds a .pptx deck of [reports] on the office slide design and returns the file. */
-private fun buildSlides(ctx: Any, reports: List<ActivityReport>, office: String, template: ByteArray, loadPhotos: (List<String>) -> List<ReportDocx.Photo>, dir: File): File {
+private fun buildSlides(
+    ctx: Any, reports: List<ActivityReport>, office: String, template: ByteArray, loadPhotos: (List<String>) -> List<ReportDocx.Photo>, dir: File,
+    month: YearMonth? = null,
+): File {
     val items = reports.map { ReportPptx.Item(it, loadPhotos(it.photoList)) }
-    val title = if (reports.size == 1) reports[0].title.ifBlank { "Activity" } else "Alumni Activities"
-    val subtitle = "${reports.size} activities  ·  prepared ${prettyDate(com.alumnioffice.kengeri.util.today())}"
-    val bytes = ReportPptx.build(template, items, title, subtitle, office)
-    val base = if (reports.size == 1) ReportDrive.fileName(reports[0]).removeSuffix(".docx") else "Alumni Activities ${com.alumnioffice.kengeri.util.today()}"
+    val monthName = month?.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH))
+    val title = when { monthName != null -> "Alumni Activities – $monthName"; reports.size == 1 -> reports[0].title.ifBlank { "Activity" }; else -> "Alumni Activities" }
+    val n = reports.size
+    val subtitle = "$n ${if (n == 1) "activity" else "activities"}  ·  prepared ${prettyDate(com.alumnioffice.kengeri.util.today())}"
+    val bytes = ReportPptx.build(template, items, title, subtitle, office, overview = month != null)
+    val base = when { month != null -> "Alumni Activities $month"; n == 1 -> ReportDrive.fileName(reports[0]).removeSuffix(".docx"); else -> "Alumni Activities ${com.alumnioffice.kengeri.util.today()}" }
     return File(dir, "$base - slides.pptx").apply { writeBytes(bytes) }
+}
+
+private val MONTHS = listOf("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+
+/** The month a report belongs to: read from its Date/s text, else its event's date, else when it was last edited. */
+fun reportMonth(r: ActivityReport, eventDate: String?): YearMonth {
+    val d = r.dates.lowercase()
+    val year = Regex("\\b(19|20)\\d{2}\\b").find(d)?.value?.toInt()
+    if (year != null) {
+        Regex("[a-z]+").findAll(d).map { it.value }.firstOrNull { w -> w.length >= 3 && MONTHS.any { w.startsWith(it) } }
+            ?.let { w -> return YearMonth.of(year, MONTHS.indexOfFirst { w.startsWith(it) } + 1) }
+        Regex("\\b(\\d{4})[-/.](\\d{1,2})[-/.]\\d{1,2}\\b").find(d)?.let { m -> m.groupValues[2].toInt().takeIf { it in 1..12 }?.let { return YearMonth.of(m.groupValues[1].toInt(), it) } }
+        Regex("\\b\\d{1,2}[-/.](\\d{1,2})[-/.](\\d{4})\\b").find(d)?.let { m -> m.groupValues[1].toInt().takeIf { it in 1..12 }?.let { return YearMonth.of(m.groupValues[2].toInt(), it) } }
+    }
+    eventDate?.takeIf { it.length >= 7 }?.let { e -> try { return YearMonth.parse(e.take(7)) } catch (ex: Exception) { } }
+    return YearMonth.from(java.time.Instant.ofEpochMilli(r.updatedAt).atZone(java.time.ZoneId.systemDefault()))
+}
+
+/** Lists the months that have reports; picking one makes that month's deck. */
+@Composable
+private fun MonthSlidesDialog(byMonth: List<Pair<YearMonth, List<ActivityReport>>>, onPick: (YearMonth, List<ActivityReport>) -> Unit, onDismiss: () -> Unit) {
+    val fmt = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Filled.CalendarMonth, null) },
+        title = { Text("Month-wise slides") },
+        text = {
+            Column {
+                Text("Pick a month. The deck opens with that month's totals and a chart, then each activity with its photos.",
+                    style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(8.dp))
+                LazyColumn(Modifier.heightIn(max = 380.dp)) {
+                    items(byMonth, key = { it.first.toString() }) { (m, list) ->
+                        ListItem(
+                            leadingContent = { Icon(Icons.Filled.Slideshow, null, tint = MaterialTheme.colorScheme.primary) },
+                            headlineContent = { Text(m.format(fmt), fontWeight = FontWeight.SemiBold) },
+                            supportingContent = { Text("${list.size} ${if (list.size == 1) "activity" else "activities"}: " + list.joinToString(", ") { it.title.ifBlank { "Untitled" } }, maxLines = 2) },
+                            modifier = Modifier.clickable { onPick(m, list) },
+                        )
+                    }
+                }
+                Text("The month comes from each report's Date/s field (e.g. 12 March 2026), or from its event.",
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+    )
 }
 
 /** What to do with a finished slide deck. */
@@ -111,11 +165,15 @@ fun ReportsScreen(nav: NavHostController) {
     val c = ctx.container
     val scope = rememberCoroutineScope()
     val reports by c.db.reports().observeAll().collectAsStateWithLifecycle(emptyList())
+    val events by c.db.events().observeAll().collectAsStateWithLifecycle(emptyList())
+    var monthPicker by remember { mutableStateOf(false) }
     var q by remember { mutableStateOf("") }
     var selecting by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(setOf<String>()) }
     var slides by remember { mutableStateOf<File?>(null) }
     var making by remember { mutableStateOf(false) }
+    val eventDate = events.associate { it.id to it.date }
+    val byMonth = reports.groupBy { reportMonth(it, eventDate[it.eventId]) }.toList().sortedByDescending { it.first }
     val importDocx = rememberDocxPicker { bytes ->
         scope.launch {
             try {
@@ -136,6 +194,7 @@ fun ReportsScreen(nav: NavHostController) {
                 TextButton(onClick = { selected = if (selected.size == shown.size) emptySet() else shown.map { it.id }.toSet() },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onPrimary)) { Text(if (selected.size == shown.size && shown.isNotEmpty()) "Clear" else "Select all") }
             } else {
+                IconButton(enabled = reports.isNotEmpty(), onClick = { monthPicker = true }) { Icon(Icons.Filled.CalendarMonth, "Month-wise slides") }
                 IconButton(enabled = reports.isNotEmpty(), onClick = { selecting = true; selected = shown.map { it.id }.toSet() }) { Icon(Icons.Filled.Slideshow, "Make slides of several activities") }
                 IconButton(onClick = importDocx) { Icon(Icons.Filled.FileOpen, "Import a .docx report") }
             }
@@ -163,6 +222,7 @@ fun ReportsScreen(nav: NavHostController) {
     ) { pad ->
         LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp)) {
             item {
+                if (making) LinearProgressIndicator(Modifier.fillMaxWidth().padding(bottom = 8.dp))
                 Text("Reports follow the office's Activity Report format and are saved to Google Drive as Word (.docx) files in the \"${ReportDrive.FOLDER}\" folder.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
@@ -192,6 +252,19 @@ fun ReportsScreen(nav: NavHostController) {
         }
     }
     SlidesDialogHost(slides) { slides = null }
+    if (monthPicker) MonthSlidesDialog(byMonth, onPick = { m, list ->
+        monthPicker = false
+        making = true
+        scope.launch {
+            try {
+                val ordered = list.sortedBy { it.dates.filter { ch -> ch.isDigit() }.take(2).toIntOrNull() ?: 0 }
+                slides = withContext(Dispatchers.IO) {
+                    buildSlides(ctx, ordered, c.settings.officeName, ReportFiles.slidesTemplate(ctx), { ReportFiles.loadPhotos(ctx, it) }, ReportFiles.docsDir(ctx), month = m)
+                }
+            } catch (e: Exception) { Messaging.toast(ctx, "Could not make slides: ${e.message}") }
+            making = false
+        }
+    }, onDismiss = { monthPicker = false })
 }
 
 @Composable

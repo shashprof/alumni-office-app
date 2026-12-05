@@ -305,10 +305,10 @@ object ReportPptx {
      * One report: title, at-a-glance, speakers, highlights, photos, thank-you.
      * Several reports: title, overview with statistics, contents, then the slides of each activity.
      */
-    fun build(template: ByteArray, items: List<Item>, deckTitle: String, deckSubtitle: String, office: String): ByteArray {
+    fun build(template: ByteArray, items: List<Item>, deckTitle: String, deckSubtitle: String, office: String, overview: Boolean = false): ByteArray {
         require(items.isNotEmpty()) { "No activities chosen" }
         val slides = mutableListOf<Slide>()
-        if (items.size == 1) {
+        if (items.size == 1 && !overview) {
             val r = items[0].report
             slides += titleSlide(r.title.ifBlank { deckTitle }, listOf(r.activityType, r.dates, r.venue).filter { it.isNotBlank() }.joinToString("  ·  "), r.department.ifBlank { office })
             slides += glanceSlide(r, items[0].photos.size, "At a glance")

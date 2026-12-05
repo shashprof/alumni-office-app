@@ -112,7 +112,8 @@ To change the template, replace `app/src/main/assets/report_template.docx` and
 
 In a report, **Slides (.pptx)** makes a deck for that activity. On the reports list, the slideshow
 button lets you tick several activities and **Make slides** for all of them, starting with an overview
-of totals. The design comes from `slides_template.pptx` (in `app/src/main/assets/` and
+of totals. The calendar button makes **month-wise slides**: pick a month and get a deck of that
+month's activities (the month is read from each report's Date/s, or its event's date). The design comes from `slides_template.pptx` (in `app/src/main/assets/` and
 `desktop/src/main/resources/`), made from the office's presentation template with
 `.github/scripts/make_slides_template.py`, which removes the sample slides and keeps the masters.
 
