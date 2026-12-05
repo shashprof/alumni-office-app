@@ -132,6 +132,14 @@ Claude receives the totals, the activity-report text and the activity photos (so
 pictures), and never alumni names, phone numbers, e-mails or donor names. Without a key, or if the call
 fails, the report uses standard text built from the figures.
 
+### Events: registrations, QR check-in and automation
+
+- **Google Forms**: make the registration form, paste its link in the event (Attendees › Google Form). Link the form to a sheet, then in the sheet use File › Share › Publish to web › CSV and paste that link as "Responses sheet". New responses become registrations with ticket codes (daily, or Import now). Columns are matched by name: name, e-mail, phone, batch, department; other questions are kept as answers.
+- **QR check-in**: on the phone, Attendees › Scan ticket with camera. On Windows, a USB QR scanner types into the code box; or read the QR from a picture.
+- **Automation** (Settings › Events) uses the SMTP e-mail settings. It runs each morning and from Overview › Run automation now. Each person gets each message once.
+- **SMS / WhatsApp gateways** (optional): paste the provider's HTTP API link with `{phone}` and `{message}`. Without one, the phone's SMS app and WhatsApp chats are used.
+- **Certificates**: set the institution name, signatory and designation in Settings › Events.
+
 ## Sync troubleshooting (phone ↔ PC)
 
 After **Sync now**, the app shows what it found, for example

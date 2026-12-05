@@ -85,11 +85,11 @@ fun ProgressLine(label: String, done: Int, total: Int) {
 @Composable
 fun StatusChip(status: String, done: Boolean, onClick: (() -> Unit)? = null) {
     val col = when {
-        done -> MaterialTheme.colorScheme.tertiaryContainer
+        done -> Color(0xFFD3EEDC)
         status in setOf("Blocked", "Declined", "Cancelled", "Unpaid", RegStatus.NO_SHOW) -> MaterialTheme.colorScheme.errorContainer
         else -> MaterialTheme.colorScheme.secondaryContainer
     }
-    Text(status.ifBlank { "—" }, Modifier.clip(RoundedCornerShape(8.dp)).background(col).let { if (onClick != null) it.clickable(onClick = onClick) else it }
+    Text(status.ifBlank { "—" }, color = if (done) Color(0xFF14532D) else Color.Unspecified, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(col).let { if (onClick != null) it.clickable(onClick = onClick) else it }
         .padding(horizontal = 8.dp, vertical = 3.dp), style = MaterialTheme.typography.labelMedium)
 }
 
