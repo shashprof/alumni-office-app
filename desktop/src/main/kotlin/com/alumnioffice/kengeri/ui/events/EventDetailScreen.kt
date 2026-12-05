@@ -80,7 +80,7 @@ fun EventDetailScreen(nav: NavHostController, id: String) {
                         Icon(Icons.Filled.Campaign, null); Spacer(Modifier.width(6.dp)); Text("Invite alumni")
                     }
                 }
-                Text("Post flyer opens the share sheet: pick WhatsApp (groups, status), Instagram, LinkedIn, Facebook or e-mail.",
+                Text("Post flyer copies the flyer image: paste it (Ctrl+V) into WhatsApp Desktop or Web, LinkedIn or Facebook, then use Copy caption.",
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
                 if (e.registrationLink.isNotBlank()) TextButton(onClick = { Messaging.openUrl(ctx, e.registrationLink) }) { Text("Open registration form") }
                 Row {
