@@ -24,6 +24,8 @@ import com.alumnioffice.kengeri.ui.events.EventDetailScreen
 import com.alumnioffice.kengeri.ui.events.EventEditScreen
 import com.alumnioffice.kengeri.ui.events.EventsScreen
 import com.alumnioffice.kengeri.ui.home.HomeScreen
+import com.alumnioffice.kengeri.ui.reports.ReportEditScreen
+import com.alumnioffice.kengeri.ui.reports.ReportsScreen
 import com.alumnioffice.kengeri.ui.settings.SettingsScreen
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
@@ -34,6 +36,7 @@ private val TABS = listOf(
     Tab("endowment", "Endowment", Icons.Filled.AccountBalance),
     Tab("birthdays", "Birthdays", Icons.Filled.Cake),
     Tab("events", "Events", Icons.Filled.Event),
+    Tab("reports", "Reports", Icons.Filled.Description),
     Tab("jobs", "Jobs", Icons.Filled.Work),
     Tab("news", "News", Icons.Filled.Newspaper),
     Tab("mentors", "Mentors", Icons.Filled.School),
@@ -62,6 +65,7 @@ fun AppNav(nav: NavHostController = remember { NavHostController() }) {
         "dept", "alumniEdit" -> "alumni"
         "fund" -> "endowment"
         "event", "eventEdit" -> "events"
+        "report" -> "reports"
         else -> top
     }
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { pad ->
@@ -91,6 +95,8 @@ fun AppNav(nav: NavHostController = remember { NavHostController() }) {
                         "events" -> EventsScreen(nav)
                         "event" -> EventDetailScreen(nav, parts.getOrElse(1) { "" })
                         "eventEdit" -> EventEditScreen(nav, parts.getOrElse(1) { "new" })
+                        "reports" -> ReportsScreen(nav)
+                        "report" -> ReportEditScreen(nav, parts.getOrElse(1) { "new" }, parts.getOrElse(2) { "-" })
                         "jobs" -> OpportunitiesScreen(nav)
                         "news" -> NewsScreen(nav)
                         "mentors" -> MentorsScreen(nav)

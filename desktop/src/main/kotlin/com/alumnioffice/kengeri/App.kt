@@ -15,6 +15,7 @@ object App {
     val db = Db(store)
     val settings = Settings(dataDir)
     val flyersDir: File = File(dataDir, "flyers").apply { mkdirs() }
+    val reportPhotosDir: File = File(dataDir, "report_photos").apply { mkdirs() }
     val cacheDir: File = File(dataDir, "exports").apply { mkdirs() }
 }
 

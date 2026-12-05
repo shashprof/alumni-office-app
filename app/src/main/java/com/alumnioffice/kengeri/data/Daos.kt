@@ -161,3 +161,20 @@ interface WishDao {
     @Upsert suspend fun upsert(item: WishLog)
     @Upsert suspend fun upsertAll(items: List<WishLog>)
 }
+
+@Dao
+interface ReportDao {
+    @Query("SELECT * FROM reports WHERE deleted = 0 ORDER BY updatedAt DESC")
+    fun observeAll(): Flow<List<ActivityReport>>
+
+    @Query("SELECT * FROM reports WHERE id = :id")
+    suspend fun get(id: String): ActivityReport?
+
+    @Query("SELECT * FROM reports WHERE deleted = 0 ORDER BY updatedAt DESC LIMIT 1")
+    suspend fun latest(): ActivityReport?
+
+    @Query("SELECT * FROM reports") suspend fun all(): List<ActivityReport>
+
+    @Upsert suspend fun upsert(item: ActivityReport)
+    @Upsert suspend fun upsertAll(items: List<ActivityReport>)
+}

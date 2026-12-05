@@ -93,6 +93,21 @@ Column names are matched loosely (for example "Mobile", "Company", "Year of pass
 all work). Dates may be `yyyy-mm-dd`, `dd-mm-yyyy`, `dd/mm/yyyy` or `14 Jul 1998`. Then *Alumni › ⋮ ›
 Import CSV*. Re-importing updates people already present (matched by register number or e-mail).
 
+## 5. Activity reports (.docx)
+
+*Home › Activity reports* (PC: the **Reports** tab), or *Events › an event › Create activity report*.
+Fill the form, add photos, then **Save .docx to Google Drive**. The file goes to the
+*Alumni Activity Reports* folder of the Google account chosen in Settings, using the layout of the
+office's Activity Report template (the header image of that template is kept).
+
+To edit the document itself: **Open in Word** (phone: Word, Google Docs or WPS; PC: Word), or open the
+Drive file in Google Docs. Then bring the changes back with **Load edits from a .docx** (pick the saved
+file) or **Load edits from Drive copy**. The form, photos and attendance are read back from the file.
+Existing reports in the same format can be added with the import button on the reports list.
+
+To change the template, replace `app/src/main/assets/report_template.docx` and
+`desktop/src/main/resources/report_template.docx` (placeholders such as `{{TITLE}}` mark the fields).
+
 ## Sync troubleshooting (phone ↔ PC)
 
 After **Sync now**, the app shows what it found, for example

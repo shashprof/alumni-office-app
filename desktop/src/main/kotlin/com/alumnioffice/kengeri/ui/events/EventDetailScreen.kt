@@ -51,7 +51,9 @@ fun EventDetailScreen(nav: NavHostController, id: String) {
     val rsvps by remember(id) { c.db.events().observeRsvps(id) }.collectAsStateWithLifecycle(emptyList())
     val alumni by c.db.alumni().observeAll().collectAsStateWithLifecycle(emptyList())
     val depts by c.db.departments().observeAll().collectAsStateWithLifecycle(emptyList())
+    val reports by c.db.reports().observeAll().collectAsStateWithLifecycle(emptyList())
     val e = event ?: return
+    val report = reports.firstOrNull { it.eventId == e.id }
     val flyer = File(c.flyersDir, e.flyerFile)
     val hasFlyer = e.flyerFile.isNotBlank() && flyer.exists()
     val byId = alumni.associateBy { it.id }
@@ -82,6 +84,9 @@ fun EventDetailScreen(nav: NavHostController, id: String) {
                 }
                 Text("Post flyer copies the flyer image: paste it (Ctrl+V) into WhatsApp Desktop or Web, LinkedIn or Facebook, then use Copy caption.",
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+                OutlinedButton(onClick = { nav.navigate(if (report != null) "report/${report.id}/-" else "report/new/${e.id}") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    Icon(Icons.Filled.Description, null); Spacer(Modifier.width(6.dp)); Text(if (report != null) "Open activity report" else "Create activity report")
+                }
                 if (e.registrationLink.isNotBlank()) TextButton(onClick = { Messaging.openUrl(ctx, e.registrationLink) }) { Text("Open registration form") }
                 Row {
                     SectionTitle("RSVPs & attendance (${rsvps.count { it.status != "INVITED" }})", Modifier.weight(1f))

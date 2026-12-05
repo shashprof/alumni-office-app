@@ -86,6 +86,7 @@ dependencies {
     implementation("androidx.navigation:navigation-compose:2.8.5")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("androidx.security:security-crypto:1.0.0")
+    implementation("androidx.exifinterface:exifinterface:1.3.7")
 
     val room = "2.6.1"
     implementation("androidx.room:room-runtime:$room")

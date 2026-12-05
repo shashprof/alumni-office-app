@@ -18,6 +18,7 @@ class AppContainer(context: Context) {
     val db: AppDatabase = AppDatabase.build(context)
     val settings = Settings(context)
     val flyersDir: File = File(context.filesDir, "flyers").apply { mkdirs() }
+    val reportPhotosDir: File = File(context.filesDir, "report_photos").apply { mkdirs() }
 }
 
 class AlumniApp : Application() {

@@ -163,6 +163,56 @@ data class WishLog(
     val deleted: Boolean = false,
 )
 
+
+@Serializable
+data class Speaker(val name: String = "", val position: String = "", val organisation: String = "", val topic: String = "")
+
+@Serializable
+data class AttendanceRow(val category: String = "", val number: String = "")
+
+/** An activity report in the office's Word format. Lists are stored as JSON text so the phone database stays simple. */
+@Serializable
+@Entity(tableName = "reports")
+data class ActivityReport(
+    @PrimaryKey val id: String = newId(),
+    val eventId: String = "",
+    val institution: String = "",
+    val school: String = "",
+    val department: String = "",
+    val activityType: String = "",
+    val title: String = "",
+    val dates: String = "",
+    val time: String = "",
+    val venue: String = "",
+    val collaboration: String = "",
+    val speakersJson: String = "[]",
+    val participantType: String = "",
+    val participantCount: String = "",
+    val highlights: String = "",
+    val takeaways: String = "",
+    val summary: String = "",
+    val followUp: String = "",
+    val organiserName: String = "",
+    val organiserDesignation: String = "",
+    val photos: String = "",            // photo file names, separated by |
+    val attendanceTitle: String = "",
+    val attendanceJson: String = "[]",
+    val driveFileId: String = "",
+    val driveSavedAt: Long = 0,
+    val updatedAt: Long = now(),
+    val deleted: Boolean = false,
+)
+
+private val reportJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+val ActivityReport.speakers: List<Speaker>
+    get() = try { reportJson.decodeFromString(kotlinx.serialization.builtins.ListSerializer(Speaker.serializer()), speakersJson) } catch (e: Exception) { emptyList() }
+val ActivityReport.attendance: List<AttendanceRow>
+    get() = try { reportJson.decodeFromString(kotlinx.serialization.builtins.ListSerializer(AttendanceRow.serializer()), attendanceJson) } catch (e: Exception) { emptyList() }
+val ActivityReport.photoList: List<String> get() = photos.split('|').filter { it.isNotBlank() }
+fun ActivityReport.withSpeakers(l: List<Speaker>) = copy(speakersJson = reportJson.encodeToString(kotlinx.serialization.builtins.ListSerializer(Speaker.serializer()), l))
+fun ActivityReport.withAttendance(l: List<AttendanceRow>) = copy(attendanceJson = reportJson.encodeToString(kotlinx.serialization.builtins.ListSerializer(AttendanceRow.serializer()), l))
+fun ActivityReport.withPhotos(l: List<String>) = copy(photos = l.joinToString("|"))
+
 data class IdCount(val key: String, val cnt: Int)
 data class IdTotal(val key: String, val total: Double)
 data class MonthTotal(val month: String, val total: Double)

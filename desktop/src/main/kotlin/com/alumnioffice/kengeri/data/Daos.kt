@@ -12,12 +12,14 @@ class Db(val store: Store) {
     private val events = EventDao()
     private val community = CommunityDao()
     private val wishes = WishDao()
+    private val reports = ReportDao()
     fun departments() = departments
     fun alumni() = alumni
     fun funds() = funds
     fun events() = events
     fun community() = community
     fun wishes() = wishes
+    fun reports() = reports
 
     inner class DepartmentDao {
         fun observeAll(): Flow<List<Department>> = store.observe { x -> x.departments.filter { !it.deleted }.sortedBy { it.name.lowercase() } }
@@ -87,5 +89,15 @@ class Db(val store: Store) {
         fun observeSentOn(date: String): Flow<List<String>> = store.observe { x -> x.wishLogs.filter { !it.deleted && it.date == date }.map { "${it.alumniId}:${it.channel}" } }
         suspend fun count(alumniId: String, date: String, channel: String) = d.wishLogs.count { !it.deleted && it.alumniId == alumniId && it.date == date && it.channel == channel }
         suspend fun upsert(item: WishLog) = store.update { it.copy(wishLogs = it.wishLogs.upsert(listOf(item)) { x -> x.id }) }
+    }
+
+    inner class ReportDao {
+        private fun live(x: BackupData) = x.reports.filter { !it.deleted }.sortedByDescending { it.updatedAt }
+        fun observeAll(): Flow<List<ActivityReport>> = store.observe { live(it) }
+        suspend fun get(id: String) = d.reports.firstOrNull { it.id == id }
+        suspend fun latest() = live(d).firstOrNull()
+        suspend fun all() = d.reports
+        suspend fun upsert(item: ActivityReport) = upsertAll(listOf(item))
+        suspend fun upsertAll(items: List<ActivityReport>) = store.update { it.copy(reports = it.reports.upsert(items) { x -> x.id }) }
     }
 }

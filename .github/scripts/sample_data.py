@@ -19,6 +19,11 @@ data = {
   "disbursements": [{"id": "x1", "fundId": "f1", "beneficiary": "Student A", "amount": 30000, "date": d(-20), "updatedAt": 1}],
   "events": [{"id": "e1", "title": "Alumni Meet 2026", "description": "Annual get-together", "date": d(14), "time": "5:30 PM", "venue": "Main auditorium", "updatedAt": 1}],
   "opportunities": [{"id": "o1", "title": "Data Analyst", "company": "Example Ltd", "location": "Bengaluru", "lastDate": d(10), "updatedAt": 1}],
+  "reports": [{"id": "r1", "eventId": "e1", "institution": "CHRIST (Deemed to be University), Bangalore", "school": "School of Engineering and Technology", "department": "Office of Alumni Relations",
+    "activityType": "Alumni Event", "title": "Alumni Meet 2026", "dates": "10 Jan 2026", "time": "5:30 PM", "venue": "Main auditorium",
+    "speakersJson": json.dumps([{"name": "Sample Speaker", "position": "Director", "organisation": "Example Ltd", "topic": "Careers after college"}]),
+    "participantType": "Alumni", "participantCount": "120", "summary": "Sample summary", "attendanceTitle": "Alumni Meet 2026",
+    "attendanceJson": json.dumps([{"category": "Alumni", "number": "120"}]), "updatedAt": 1}],
   "news": [{"id": "n1", "title": "Alumna wins design award", "body": "Sample story", "category": "Achievement", "alumniId": "a3", "date": d(-2), "updatedAt": 1}],
 }
 print(json.dumps(data))

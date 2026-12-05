@@ -27,6 +27,8 @@ import com.alumnioffice.kengeri.ui.events.EventDetailScreen
 import com.alumnioffice.kengeri.ui.events.EventEditScreen
 import com.alumnioffice.kengeri.ui.events.EventsScreen
 import com.alumnioffice.kengeri.ui.home.HomeScreen
+import com.alumnioffice.kengeri.ui.reports.ReportEditScreen
+import com.alumnioffice.kengeri.ui.reports.ReportsScreen
 import com.alumnioffice.kengeri.ui.settings.SettingsScreen
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
@@ -81,6 +83,10 @@ fun AppNav(startTab: String?) {
             composable("events") { EventsScreen(nav) }
             composable("event/{id}") { EventDetailScreen(nav, it.arguments?.getString("id") ?: "") }
             composable("eventEdit/{id}") { EventEditScreen(nav, it.arguments?.getString("id") ?: "new") }
+            composable("reports") { ReportsScreen(nav) }
+            composable("report/{id}/{event}") {
+                ReportEditScreen(nav, it.arguments?.getString("id") ?: "new", it.arguments?.getString("event") ?: "-")
+            }
             composable("jobs") { OpportunitiesScreen(nav) }
             composable("news") { NewsScreen(nav) }
             composable("mentors") { MentorsScreen(nav) }

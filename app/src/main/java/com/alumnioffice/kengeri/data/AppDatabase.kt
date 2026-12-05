@@ -4,14 +4,16 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
         Department::class, Alumni::class, EndowmentFund::class, Contribution::class,
         Disbursement::class, AlumniEvent::class, Rsvp::class, Opportunity::class,
-        NewsPost::class, WishLog::class,
+        NewsPost::class, WishLog::class, ActivityReport::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -21,10 +23,20 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun events(): EventDao
     abstract fun community(): CommunityDao
     abstract fun wishes(): WishDao
+    abstract fun reports(): ReportDao
 
     companion object {
         fun build(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "alumni_office.db").build()
+            Room.databaseBuilder(context, AppDatabase::class.java, "alumni_office.db")
+                .addMigrations(MIGRATION_1_2)
+                .build()
+
+        /** v2 adds activity reports. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `reports` (`id` TEXT NOT NULL,`eventId` TEXT NOT NULL,`institution` TEXT NOT NULL,`school` TEXT NOT NULL,`department` TEXT NOT NULL,`activityType` TEXT NOT NULL,`title` TEXT NOT NULL,`dates` TEXT NOT NULL,`time` TEXT NOT NULL,`venue` TEXT NOT NULL,`collaboration` TEXT NOT NULL,`speakersJson` TEXT NOT NULL,`participantType` TEXT NOT NULL,`participantCount` TEXT NOT NULL,`highlights` TEXT NOT NULL,`takeaways` TEXT NOT NULL,`summary` TEXT NOT NULL,`followUp` TEXT NOT NULL,`organiserName` TEXT NOT NULL,`organiserDesignation` TEXT NOT NULL,`photos` TEXT NOT NULL,`attendanceTitle` TEXT NOT NULL,`attendanceJson` TEXT NOT NULL,`driveFileId` TEXT NOT NULL,`driveSavedAt` INTEGER NOT NULL,`updatedAt` INTEGER NOT NULL,`deleted` INTEGER NOT NULL,PRIMARY KEY(`id`))")
+            }
+        }
     }
 }
 

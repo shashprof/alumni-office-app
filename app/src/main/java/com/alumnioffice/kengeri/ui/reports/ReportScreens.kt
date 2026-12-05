@@ -1,0 +1,327 @@
+package com.alumnioffice.kengeri.ui.reports
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavHostController
+import coil.compose.AsyncImage
+import com.alumnioffice.kengeri.comms.Messaging
+import com.alumnioffice.kengeri.container
+import com.alumnioffice.kengeri.data.*
+import com.alumnioffice.kengeri.reports.*
+import com.alumnioffice.kengeri.ui.common.*
+import com.alumnioffice.kengeri.util.prettyDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private fun stamp(ms: Long) = SimpleDateFormat("d MMM yyyy, h:mm a", Locale.getDefault()).format(Date(ms))
+
+/** Turns a parsed .docx into a report: photos are stored, [keep] supplies id and Drive link. */
+private fun fromDocx(bytes: ByteArray, keep: ActivityReport?, savePhoto: (ByteArray) -> String): ActivityReport {
+    val (parsed, images) = ReportDocx.parse(bytes)
+    val names = images.mapNotNull { b -> try { savePhoto(b) } catch (e: Exception) { null } }
+    val base = if (keep == null) parsed else parsed.copy(id = keep.id, eventId = keep.eventId, driveFileId = keep.driveFileId, driveSavedAt = keep.driveSavedAt)
+    return base.withPhotos(names).copy(updatedAt = now(), deleted = false)
+}
+
+@Composable
+fun ReportsScreen(nav: NavHostController) {
+    val ctx = LocalContext.current
+    val c = ctx.container
+    val scope = rememberCoroutineScope()
+    val reports by c.db.reports().observeAll().collectAsStateWithLifecycle(emptyList())
+    var q by remember { mutableStateOf("") }
+    val importDocx = rememberDocxPicker { bytes ->
+        scope.launch {
+            try {
+                val r = withContext(Dispatchers.IO) { fromDocx(bytes, null) { ReportFiles.savePhoto(ctx, it) } }
+                c.db.reports().upsert(r)
+                Messaging.toast(ctx, "Report imported")
+                nav.navigate("report/${r.id}/-")
+            } catch (e: Exception) { Messaging.toast(ctx, "Could not read that file: ${e.message}") }
+        }
+    }
+    val shown = reports.filter { q.isBlank() || it.title.contains(q, true) || it.activityType.contains(q, true) || it.dates.contains(q, true) }
+
+    ScreenScaffold(
+        title = "Activity reports",
+        onBack = { nav.popBackStack() },
+        actions = { IconButton(onClick = importDocx) { Icon(Icons.Filled.FileOpen, "Import a .docx report") } },
+        fab = {
+            ExtendedFloatingActionButton(onClick = { nav.navigate("report/new/-") }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("New report") })
+        },
+    ) { pad ->
+        LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp)) {
+            item {
+                Text("Reports follow the office's Activity Report format and are saved to Google Drive as Word (.docx) files in the \"${ReportDrive.FOLDER}\" folder.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(q, { q = it }, label = { Text("Search reports") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    leadingIcon = { Icon(Icons.Filled.Search, null) })
+                Spacer(Modifier.height(8.dp))
+                if (reports.isEmpty()) EmptyState("No reports yet. Tap New report, open an event and choose Create activity report, or import an existing .docx.")
+            }
+            items(shown, key = { it.id }) { r ->
+                ListItem(
+                    leadingContent = { Icon(Icons.Filled.Description, null, tint = MaterialTheme.colorScheme.primary) },
+                    headlineContent = { Text(r.title.ifBlank { "Untitled report" }, fontWeight = FontWeight.SemiBold) },
+                    supportingContent = {
+                        Text(listOf(r.activityType, r.dates, if (r.driveFileId.isNotBlank()) "On Drive" else "Not on Drive yet")
+                            .filter { it.isNotBlank() }.joinToString(" · "))
+                    },
+                    modifier = Modifier.clickable { nav.navigate("report/${r.id}/-") },
+                )
+                HorizontalDivider()
+            }
+        }
+    }
+}
+
+@Composable
+fun ReportEditScreen(nav: NavHostController, id: String, eventId: String) {
+    val ctx = LocalContext.current
+    val c = ctx.container
+    val scope = rememberCoroutineScope()
+    var r by remember { mutableStateOf<ActivityReport?>(null) }
+    var isNew by remember { mutableStateOf(id == "new") }
+    var busy by remember { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var confirmReload by remember { mutableStateOf(false) }
+
+    LaunchedEffect(id, eventId) {
+        if (id != "new") { r = c.db.reports().get(id); isNew = false; return@LaunchedEffect }
+        val last = c.db.reports().latest()
+        var n = ActivityReport(
+            institution = last?.institution ?: "CHRIST (Deemed to be University), Bangalore",
+            school = last?.school ?: "School of Engineering and Technology",
+            department = last?.department ?: "Office of Alumni Relations",
+            organiserName = last?.organiserName ?: "",
+            organiserDesignation = last?.organiserDesignation ?: "",
+            participantType = "Alumni",
+        )
+        if (eventId != "-") c.db.events().get(eventId)?.let { e ->
+            val rsvps = c.db.events().observeRsvps(e.id).first()
+            val attended = rsvps.count { it.status == "ATTENDED" }.takeIf { it > 0 } ?: rsvps.count { it.status == "GOING" }
+            n = n.copy(
+                eventId = e.id, title = e.title, dates = prettyDate(e.date), time = e.time, venue = e.venue,
+                activityType = if (e.isReunion) "Alumni Reunion" + (e.reunionBatch?.let { " (Batch $it)" } ?: "") else "Alumni Event",
+                summary = e.description,
+                participantCount = if (attended > 0) attended.toString() else "",
+                attendanceTitle = e.title,
+            ).withAttendance(if (attended > 0) listOf(AttendanceRow("Alumni", attended.toString())) else emptyList())
+        }
+        r = n
+    }
+
+    suspend fun persist(x: ActivityReport): ActivityReport {
+        val y = x.copy(updatedAt = now())
+        c.db.reports().upsert(y); r = y; isNew = false
+        return y
+    }
+
+    /** Builds the .docx from the saved form and returns the local file. */
+    suspend fun buildFile(x: ActivityReport): File = withContext(Dispatchers.IO) {
+        val bytes = ReportDocx.build(ReportFiles.template(ctx), x, ReportFiles.loadPhotos(ctx, x.photoList))
+        File(ReportFiles.docsDir(ctx), ReportDrive.fileName(x)).apply { writeBytes(bytes) }
+    }
+
+    fun task(label: String, block: suspend () -> Unit) = scope.launch {
+        busy = label
+        try { block() } catch (e: Exception) { Messaging.toast(ctx, "Failed: ${e.message ?: e.javaClass.simpleName}") }
+        busy = null
+    }
+
+    val photoPicker = rememberReportPhotoPicker { names -> if (names.isNotEmpty()) r = r?.let { it.withPhotos(it.photoList + names) } }
+    val docxPicker = rememberDocxPicker { bytes ->
+        val cur = r ?: return@rememberDocxPicker
+        task("Reading the .docx…") {
+            persist(withContext(Dispatchers.IO) { fromDocx(bytes, cur) { ReportFiles.savePhoto(ctx, it) } })
+            Messaging.toast(ctx, "Report updated from the .docx file")
+        }
+    }
+
+    val rep = r ?: return
+    fun set(f: (ActivityReport) -> ActivityReport) { r = f(rep) }
+
+    ScreenScaffold(
+        title = if (isNew) "New activity report" else "Activity report",
+        onBack = { nav.popBackStack() },
+        actions = {
+            if (!isNew) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, "Delete") }
+            IconButton(onClick = { task("Saving…") { persist(rep); Messaging.toast(ctx, "Report saved") } }) { Icon(Icons.Filled.Check, "Save") }
+        },
+    ) { pad ->
+        Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            busy?.let { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(it, style = MaterialTheme.typography.bodySmall) }
+
+            // Word / Drive actions
+            ElevatedCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Button(enabled = busy == null, modifier = Modifier.fillMaxWidth(), onClick = {
+                        task("Saving to Google Drive…") {
+                            val saved = persist(rep)
+                            val file = buildFile(saved)
+                            val token = ReportFiles.driveToken(ctx)
+                            if (token == null) { Messaging.toast(ctx, "Sign in to Google Drive in Settings first"); return@task }
+                            val fid = ReportDrive.save(token, saved, file.readBytes())
+                            persist(saved.copy(driveFileId = fid, driveSavedAt = now()))
+                            Messaging.toast(ctx, "Saved to Google Drive › ${ReportDrive.FOLDER} › ${file.name}")
+                        }
+                    }) { Icon(Icons.Filled.CloudUpload, null); Spacer(Modifier.width(8.dp)); Text("Save .docx to Google Drive") }
+                    if (rep.driveFileId.isNotBlank()) {
+                        Text("On Drive since ${stamp(rep.driveSavedAt)}. Saving again updates the same file.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                        OutlinedButton(enabled = busy == null, onClick = {
+                            task("Preparing the .docx…") { ReportFiles.open(ctx, buildFile(persist(rep))) }
+                        }) { Icon(Icons.Filled.Edit, null); Spacer(Modifier.width(6.dp)); Text("Open in Word") }
+                        OutlinedButton(enabled = busy == null, onClick = {
+                            task("Preparing the .docx…") { ReportFiles.share(ctx, buildFile(persist(rep))) }
+                        }) { Icon(Icons.Filled.Share, null); Spacer(Modifier.width(6.dp)); Text("Share .docx") }
+                        if (rep.driveFileId.isNotBlank()) OutlinedButton(onClick = { Messaging.openUrl(ctx, ReportDrive.link(rep.driveFileId)) }) {
+                            Icon(Icons.Filled.OpenInNew, null); Spacer(Modifier.width(6.dp)); Text("Open in Drive")
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                        TextButton(enabled = busy == null, onClick = docxPicker) { Icon(Icons.Filled.FileOpen, null); Spacer(Modifier.width(6.dp)); Text("Load edits from a .docx") }
+                        if (rep.driveFileId.isNotBlank()) TextButton(enabled = busy == null, onClick = { confirmReload = true }) {
+                            Icon(Icons.Filled.CloudDownload, null); Spacer(Modifier.width(6.dp)); Text("Load edits from Drive copy")
+                        }
+                    }
+                    Text("Edited the report in Word or Google Docs? Load the edited file back here so the app and Drive copy stay the same.",
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+
+            SectionTitle("Heading")
+            Field("Institution", rep.institution, { v -> set { it.copy(institution = v) } })
+            Field("School", rep.school, { v -> set { it.copy(school = v) } })
+            Field("Department / office", rep.department, { v -> set { it.copy(department = v) } })
+
+            SectionTitle("General information")
+            Field("Type of activity", rep.activityType, { v -> set { it.copy(activityType = v) } })
+            Field("Title of the activity", rep.title, { v -> set { it.copy(title = v) } }, singleLine = false)
+            Field("Date/s", rep.dates, { v -> set { it.copy(dates = v) } })
+            Field("Time", rep.time, { v -> set { it.copy(time = v) } })
+            Field("Venue", rep.venue, { v -> set { it.copy(venue = v) } })
+            Field("Collaboration / sponsor (if any)", rep.collaboration, { v -> set { it.copy(collaboration = v) } })
+
+            SectionTitle("Speaker / guest / presenter details")
+            val speakers = rep.speakers.ifEmpty { listOf(Speaker()) }
+            speakers.forEachIndexed { i, sp ->
+                OutlinedCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Speaker ${i + 1}", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            if (speakers.size > 1) IconButton(onClick = { set { it.withSpeakers(speakers.filterIndexed { j, _ -> j != i }) } }) { Icon(Icons.Filled.Close, "Remove speaker") }
+                        }
+                        fun upd(s: Speaker) = set { it.withSpeakers(speakers.toMutableList().also { l -> l[i] = s }) }
+                        Field("Name", sp.name, { upd(sp.copy(name = it)) })
+                        Field("Title / position", sp.position, { upd(sp.copy(position = it)) })
+                        Field("Organisation", sp.organisation, { upd(sp.copy(organisation = it)) })
+                        Field("Title of presentation", sp.topic, { upd(sp.copy(topic = it)) }, singleLine = false)
+                    }
+                }
+            }
+            TextButton(onClick = { set { it.withSpeakers(speakers + Speaker()) } }) { Icon(Icons.Filled.Add, null); Text("Add speaker") }
+
+            SectionTitle("Participants profile")
+            Field("Type of participants", rep.participantType, { v -> set { it.copy(participantType = v) } })
+            Field("No. of participants", rep.participantCount, { v -> set { it.copy(participantCount = v) } }, keyboard = KeyboardType.Number)
+
+            SectionTitle("Synopsis")
+            Field("Highlights of the activity", rep.highlights, { v -> set { it.copy(highlights = v) } }, singleLine = false, minLines = 3)
+            Field("Key takeaways", rep.takeaways, { v -> set { it.copy(takeaways = v) } }, singleLine = false, minLines = 3)
+            Field("Summary of the activity", rep.summary, { v -> set { it.copy(summary = v) } }, singleLine = false, minLines = 5)
+            Field("Follow-up plan", rep.followUp, { v -> set { it.copy(followUp = v) } }, singleLine = false, minLines = 2)
+
+            SectionTitle("Report prepared by")
+            Field("Name of the organiser", rep.organiserName, { v -> set { it.copy(organiserName = v) } })
+            Field("Designation / title", rep.organiserDesignation, { v -> set { it.copy(organiserDesignation = v) } })
+
+            SectionTitle("Photos (${rep.photoList.size})")
+            rep.photoList.chunked(2).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { name ->
+                        Box(Modifier.weight(1f)) {
+                            AsyncImage(ReportFiles.photoFile(ctx, name), "Photo", contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(10.dp)))
+                            FilledTonalIconButton(onClick = { set { it.withPhotos(it.photoList - name) } }, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)) {
+                                Icon(Icons.Filled.Close, "Remove photo")
+                            }
+                        }
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+            OutlinedButton(onClick = photoPicker, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Filled.AddPhotoAlternate, null); Spacer(Modifier.width(8.dp)); Text("Add photos")
+            }
+            Text("Photos go under \"Activity photographs\", centred, in the order shown. Two to four photos fit best.",
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+            SectionTitle("Attendance list of participants")
+            Field("Heading under the attendance title (e.g. event name)", rep.attendanceTitle, { v -> set { it.copy(attendanceTitle = v) } })
+            val rows = rep.attendance
+            rows.forEachIndexed { i, a ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("${i + 1}.", modifier = Modifier.width(24.dp))
+                    fun upd(x: AttendanceRow) = set { it.withAttendance(rows.toMutableList().also { l -> l[i] = x }) }
+                    Field("Category", a.category, { upd(a.copy(category = it)) }, modifier = Modifier.weight(2f))
+                    Field("Number", a.number, { upd(a.copy(number = it)) }, modifier = Modifier.weight(1f), keyboard = KeyboardType.Number)
+                    IconButton(onClick = { set { it.withAttendance(rows.filterIndexed { j, _ -> j != i }) } }) { Icon(Icons.Filled.Close, "Remove row") }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { set { it.withAttendance(rows + AttendanceRow()) } }) { Icon(Icons.Filled.Add, null); Text("Add row") }
+                Spacer(Modifier.weight(1f))
+                if (rows.isNotEmpty()) Text("Total: ${rows.sumOf { it.number.filter { ch -> ch.isDigit() }.toIntOrNull() ?: 0 }}", fontWeight = FontWeight.SemiBold)
+            }
+
+            Spacer(Modifier.height(8.dp))
+            Button(enabled = busy == null, onClick = { task("Saving…") { persist(rep); Messaging.toast(ctx, "Report saved") } }, modifier = Modifier.fillMaxWidth()) { Text("Save report") }
+            Spacer(Modifier.height(48.dp))
+        }
+    }
+
+    if (confirmDelete) ConfirmDialog("Delete report?", "The report is removed from the app on all synced devices. Its copy on Google Drive is kept.",
+        onConfirm = { scope.launch { c.db.reports().upsert(rep.copy(deleted = true, updatedAt = now())); nav.popBackStack() } },
+        onDismiss = { confirmDelete = false })
+    if (confirmReload) ConfirmDialog("Load edits from Drive?", "The form is replaced with the content of the Drive copy (for example after editing it in Google Docs or Word).",
+        confirm = "Load",
+        onConfirm = {
+            task("Downloading from Drive…") {
+                val token = ReportFiles.driveToken(ctx)
+                if (token == null) { Messaging.toast(ctx, "Sign in to Google Drive in Settings first"); return@task }
+                val bytes = ReportDrive.download(token, rep.driveFileId)
+                persist(withContext(Dispatchers.IO) { fromDocx(bytes, rep) { ReportFiles.savePhoto(ctx, it) } })
+                Messaging.toast(ctx, "Report updated from the Drive copy")
+            }
+        },
+        onDismiss = { confirmReload = false })
+}

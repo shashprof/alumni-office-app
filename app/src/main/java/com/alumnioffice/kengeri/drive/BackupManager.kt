@@ -30,6 +30,7 @@ data class BackupData(
     val opportunities: List<Opportunity> = emptyList(),
     val news: List<NewsPost> = emptyList(),
     val wishLogs: List<WishLog> = emptyList(),
+    val reports: List<ActivityReport> = emptyList(),
     val writtenBy: String = "",
 )
 
@@ -61,6 +62,7 @@ class BackupManager(private val context: Context) {
         opportunities = db.community().allOpportunities(),
         news = db.community().allNews(),
         wishLogs = db.wishes().all(),
+        reports = db.reports().all(),
     )
 
     suspend fun toZip(data: BackupData): ByteArray = withContext(Dispatchers.IO) {
@@ -71,6 +73,11 @@ class BackupManager(private val context: Context) {
             zip.closeEntry()
             c.flyersDir.listFiles()?.forEach { f ->
                 zip.putNextEntry(ZipEntry("flyers/${f.name}"))
+                f.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
+            c.reportPhotosDir.listFiles()?.forEach { f ->
+                zip.putNextEntry(ZipEntry("reportphotos/${f.name}"))
                 f.inputStream().use { it.copyTo(zip) }
                 zip.closeEntry()
             }
@@ -88,6 +95,10 @@ class BackupManager(private val context: Context) {
                     e.name == "data.json" -> data = json.decodeFromString<BackupData>(zip.readBytes().decodeToString())
                     e.name.startsWith("flyers/") && !e.isDirectory -> {
                         val target = File(c.flyersDir, File(e.name).name) // name only: no path traversal
+                        if (!target.exists()) target.outputStream().use { zip.copyTo(it) }
+                    }
+                    e.name.startsWith("reportphotos/") && !e.isDirectory -> {
+                        val target = File(c.reportPhotosDir, File(e.name).name)
                         if (!target.exists()) target.outputStream().use { zip.copyTo(it) }
                     }
                 }
@@ -116,6 +127,7 @@ class BackupManager(private val context: Context) {
         newer(remote.opportunities, local.opportunities, { it.id }, { it.updatedAt }).also { n += it.size; db.community().upsertOpportunities(it) }
         newer(remote.news, local.news, { it.id }, { it.updatedAt }).also { n += it.size; db.community().upsertNewsAll(it) }
         newer(remote.wishLogs, local.wishLogs, { it.id }, { it.updatedAt }).also { n += it.size; db.wishes().upsertAll(it) }
+        newer(remote.reports, local.reports, { it.id }, { it.updatedAt }).also { n += it.size; db.reports().upsertAll(it) }
         return n
     }
 

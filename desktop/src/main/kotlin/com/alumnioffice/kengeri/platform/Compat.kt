@@ -55,6 +55,15 @@ object Files {
         return d.file?.let { File(d.directory, it) }
     }
 
+    fun openMultiple(title: String, extensions: List<String>): List<File> {
+        val d = FileDialog(window, title, FileDialog.LOAD)
+        d.isMultipleMode = true
+        d.setFilenameFilter { _, name -> extensions.any { name.lowercase().endsWith(".$it") } }
+        d.file = extensions.joinToString(";") { "*.$it" }
+        d.isVisible = true
+        return d.files.toList()
+    }
+
     fun save(defaultName: String, title: String = "Save as"): File? {
         val d = FileDialog(window, title, FileDialog.SAVE)
         d.file = defaultName

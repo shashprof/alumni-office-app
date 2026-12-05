@@ -27,6 +27,7 @@ data class BackupData(
     val opportunities: List<Opportunity> = emptyList(),
     val news: List<NewsPost> = emptyList(),
     val wishLogs: List<WishLog> = emptyList(),
+    val reports: List<ActivityReport> = emptyList(),
     val writtenBy: String = "",
 )
 

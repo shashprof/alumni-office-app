@@ -44,6 +44,11 @@ class BackupManager(private val context: Any? = null) {
                 f.inputStream().use { it.copyTo(zip) }
                 zip.closeEntry()
             }
+            c.reportPhotosDir.listFiles()?.forEach { f ->
+                zip.putNextEntry(ZipEntry("reportphotos/${f.name}"))
+                f.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
         }
         out.toByteArray()
     }
@@ -58,6 +63,10 @@ class BackupManager(private val context: Any? = null) {
                     e.name == "data.json" -> data = json.decodeFromString<BackupData>(zip.readBytes().decodeToString())
                     e.name.startsWith("flyers/") && !e.isDirectory -> {
                         val target = File(c.flyersDir, File(e.name).name) // name only: no path traversal
+                        if (!target.exists()) target.outputStream().use { zip.copyTo(it) }
+                    }
+                    e.name.startsWith("reportphotos/") && !e.isDirectory -> {
+                        val target = File(c.reportPhotosDir, File(e.name).name)
                         if (!target.exists()) target.outputStream().use { zip.copyTo(it) }
                     }
                 }
@@ -89,6 +98,7 @@ class BackupManager(private val context: Any? = null) {
                 opportunities = m(remote.opportunities, local.opportunities, { it.id }, { it.updatedAt }),
                 news = m(remote.news, local.news, { it.id }, { it.updatedAt }),
                 wishLogs = m(remote.wishLogs, local.wishLogs, { it.id }, { it.updatedAt }),
+                reports = m(remote.reports, local.reports, { it.id }, { it.updatedAt }),
             )
         }
         return n
