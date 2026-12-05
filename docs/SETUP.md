@@ -1,0 +1,90 @@
+# One-time setup
+
+Three things need accounts that only you can set up. The app works without them (database,
+dashboard, WhatsApp wishes, flyer sharing), but Drive backup and automatic e-mail need them.
+
+## 1. Google Drive backup (Google Cloud OAuth client)
+
+The app asks only for the `drive.file` permission: it can see the files it creates (its backup
+folder), not the rest of the Drive. No API key or secret is stored in the app.
+
+1. Go to <https://console.cloud.google.com/>, signed in as the office Google account, and create a
+   project (for example "Alumni Office App").
+2. *APIs & Services › Library* → enable **Google Drive API**.
+3. *APIs & Services › OAuth consent screen* (called *Google Auth Platform* in newer consoles):
+   * User type **External** (or **Internal** if the office uses Google Workspace and only staff will use it).
+   * App name, support e-mail, developer e-mail.
+   * Scopes: add `.../auth/drive.file`.
+   * While the app is in *Testing*, add every staff Google account that will use it under **Test users**.
+     (`drive.file` is a non-sensitive scope, so you can also press *Publish app* without Google's verification review.)
+4. Find the **SHA-1** of the key that signs your APK:
+   * Android Studio debug builds: run
+     `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android`
+     (Windows: `%USERPROFILE%\.android\debug.keystore`). Or in Android Studio's Gradle panel run *app › Tasks › android › signingReport*.
+   * Your own keystore (recommended, and required for GitHub builds):
+     `keytool -genkeypair -v -keystore office.jks -alias office -keyalg RSA -keysize 2048 -validity 10000`
+     then `keytool -list -v -keystore office.jks -alias office`. Put this next to the project as
+     `keystore.properties`:
+     ```
+     storeFile=office.jks
+     storePassword=…
+     keyAlias=office
+     keyPassword=…
+     ```
+     Keep `office.jks` and its passwords safe and out of Git (they're in `.gitignore`). Losing it means
+     registering a new SHA-1 and reinstalling the app.
+5. *APIs & Services › Credentials › Create credentials › OAuth client ID* → type **Android**:
+   * Package name: `com.alumnioffice.kengeri` (or whatever you set as `applicationId`).
+   * SHA-1: from step 4. Add one Android client per signing key you use.
+6. In the app: *Settings & backup › Connect & sync*, choose the office Google account and allow access.
+
+Every phone that signs in with the same Google account and syncs shares one database. Sync merges by
+record, so two people can work on different phones; when the same record is edited on both, the later
+edit wins.
+
+## 2. Automatic e-mail (SMTP)
+
+Used for automatic birthday e-mails and personal event invitations with the flyer attached.
+Without it, the e-mail buttons open the phone's mail app with the message ready instead.
+
+With Gmail or Google Workspace:
+
+1. Turn on **2-Step Verification** for the sending account.
+2. Create an **App password**: Google Account › Security › 2-Step Verification › App passwords
+   (or <https://myaccount.google.com/apppasswords>). Copy the 16-character password.
+3. In the app: *Settings › E-mail sending*: host `smtp.gmail.com`, port `587`, the full e-mail
+   address, and the app password. Press *Send test e-mail to myself*.
+4. Turn on *Send e-mail wishes automatically* and pick the daily time.
+
+Notes:
+* Gmail allows about 500 messages a day from a personal account and 2,000 from Workspace; plenty for
+  birthdays, but large invitation batches may need to be split.
+* If the university's IT team doesn't allow app passwords, ask them for SMTP relay details for a
+  shared mailbox such as alumni-office@…, or use any provider that offers SMTP (Zoho, Outlook/Microsoft 365
+  with SMTP AUTH enabled: `smtp.office365.com`, port 587).
+* The password is stored on the phone in Android's encrypted preferences and never leaves the device
+  except to log in to the SMTP server.
+
+## 3. WhatsApp
+
+The app uses WhatsApp's official **click-to-chat** link (`wa.me`): tapping the WhatsApp button opens
+the chat with the wish already typed, and staff press Send. Flyers go through the share sheet to any
+chat, group, broadcast list or status. This needs no account or API key and works with WhatsApp and
+WhatsApp Business.
+
+Fully automatic WhatsApp messages (no tap) are only possible through Meta's **WhatsApp Business
+Platform (Cloud API)**: a Meta Business account, a dedicated phone number, a pre-approved message
+template, and per-conversation charges. Sending those from a phone app would also expose the API
+token, so it should run on a small server. That isn't included; if you want it later, the app's data
+(names, numbers, birthdays) is ready for it.
+
+Phone numbers: 10-digit Indian mobiles get +91 added automatically. Store other countries' numbers with
+the country code.
+
+## 4. Importing existing alumni
+
+Export your spreadsheet as CSV (Excel: *Save As › CSV UTF-8*; Google Sheets: *File › Download › CSV*)
+using the columns in `alumni_import_template.csv` (in the app: *Alumni › ⋮ › Share CSV template*).
+Column names are matched loosely (for example "Mobile", "Company", "Year of passing", "Date of birth"
+all work). Dates may be `yyyy-mm-dd`, `dd-mm-yyyy`, `dd/mm/yyyy` or `14 Jul 1998`. Then *Alumni › ⋮ ›
+Import CSV*. Re-importing updates people already present (matched by register number or e-mail).
