@@ -1,0 +1,81 @@
+name: Build Windows app
+
+on:
+  push:
+    paths:
+      - "desktop/**"
+      - ".github/workflows/build-windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  smoke-test:
+    # Starts the desktop app on a virtual screen, clicks through every page and
+    # saves screenshots, so problems show up before the installer is built.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install virtual display tools
+        run: sudo apt-get update && sudo apt-get install -y xvfb xdotool imagemagick
+      - name: Run the app and capture each page
+        working-directory: desktop
+        run: |
+          ./gradlew --no-daemon classes
+          export APPDATA=$RUNNER_TEMP/appdata
+          mkdir -p $APPDATA shots
+          Xvfb :99 -screen 0 1400x900x24 & sleep 2
+          export DISPLAY=:99
+          ./gradlew --no-daemon run > run.log 2>&1 &
+          for i in $(seq 1 90); do xdotool search --name "Alumni Office" >/dev/null 2>&1 && break; sleep 2; done
+          sleep 8
+          import -window root shots/01-home.png
+          # Navigation rail items are 56-80px apart from the top; click each in turn.
+          n=2
+          for y in 100 180 260 340 420 500 580 660 740; do
+            xdotool mousemove 40 $y click 1; sleep 3
+            import -window root shots/$(printf %02d $n)-page.png; n=$((n+1))
+          done
+          grep -iE "exception|error" run.log | head -50 || true
+          cp run.log shots/run.log
+      - name: Publish screenshots (pre-release, for checking)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "desktop-smoke-${{ github.run_number }}" desktop/shots/* --prerelease \
+            --title "Desktop smoke test ${{ github.run_number }}" --notes "Automated screenshots" || true
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build Windows installers (MSI and EXE)
+        working-directory: desktop
+        shell: bash
+        run: ./gradlew --no-daemon packageMsi packageExe
+      - name: Publish installers as a GitHub release
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="windows-build-${{ github.run_number }}"
+          MSI=$(ls desktop/build/compose/binaries/main/msi/*.msi | head -1)
+          EXE=$(ls desktop/build/compose/binaries/main/exe/*.exe | head -1)
+          cp "$MSI" AlumniOffice-Windows.msi
+          cp "$EXE" AlumniOffice-Windows-Setup.exe
+          gh release create "$TAG" AlumniOffice-Windows.msi AlumniOffice-Windows-Setup.exe \
+            --title "Alumni Office for Windows, build ${{ github.run_number }}" \
+            --notes "Run AlumniOffice-Windows-Setup.exe (or the .msi) to install. Windows may warn that the publisher is unknown: choose More info › Run anyway."

@@ -1,0 +1,187 @@
+package com.alumnioffice.kengeri.ui.settings
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import com.alumnioffice.kengeri.App
+import com.alumnioffice.kengeri.AutoTasks
+import com.alumnioffice.kengeri.comms.EmailSender
+import com.alumnioffice.kengeri.comms.Messaging
+import com.alumnioffice.kengeri.drive.BackupManager
+import com.alumnioffice.kengeri.drive.DesktopAuth
+import com.alumnioffice.kengeri.platform.NavHostController
+import com.alumnioffice.kengeri.platform.rememberOpenFile
+import com.alumnioffice.kengeri.platform.rememberSaveFile
+import com.alumnioffice.kengeri.ui.common.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.text.DateFormat
+import java.util.Date
+
+private val startupFile: File? = System.getenv("APPDATA")?.let {
+    File(it, "Microsoft\\Windows\\Start Menu\\Programs\\Startup\\AlumniOffice.bat")
+}
+private val exePath: String? = System.getProperty("jpackage.app-path")
+
+@Composable
+fun SettingsScreen(nav: NavHostController) {
+    val s = App.settings
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf<String?>(null) }
+
+    var office by remember { mutableStateOf(s.officeName) }
+    var host by remember { mutableStateOf(s.smtpHost) }
+    var port by remember { mutableStateOf(s.smtpPort) }
+    var user by remember { mutableStateOf(s.smtpUser) }
+    var pass by remember { mutableStateOf(s.smtpPassword) }
+    var subject by remember { mutableStateOf(s.birthdaySubject) }
+    var body by remember { mutableStateOf(s.birthdayEmailBody) }
+    var wa by remember { mutableStateOf(s.birthdayWhatsApp) }
+    var auto by remember { mutableStateOf(s.autoEmailBirthdays) }
+    var hour by remember { mutableStateOf(s.birthdayHour) }
+    var upi by remember { mutableStateOf(s.donationUpiId) }
+    var link by remember { mutableStateOf(s.donationLink) }
+    var clientId by remember { mutableStateOf(s.driveClientId) }
+    var clientSecret by remember { mutableStateOf(s.driveClientSecret) }
+    var driveOn by remember { mutableStateOf(s.driveConnected) }
+    var autoSync by remember { mutableStateOf(s.driveAutoSync) }
+    var tray by remember { mutableStateOf(s.keepInTray) }
+    var startup by remember { mutableStateOf(startupFile?.exists() == true) }
+    var lastSync by remember { mutableStateOf(s.lastSync to s.lastSyncMessage) }
+    val backup = remember { BackupManager() }
+
+    fun drive(action: String) = scope.launch {
+        busy = if (s.driveConnected) "Google Drive: working…" else "Finish signing in to Google in your browser…"
+        try {
+            val token = DesktopAuth.token() ?: DesktopAuth.signIn()
+            driveOn = s.driveConnected
+            busy = "Google Drive: working…"
+            val msg = when (action) {
+                "backup" -> backup.backup(token)
+                "restore" -> backup.restore(token)
+                else -> backup.sync(token)
+            }
+            Messaging.toast(null, msg)
+        } catch (e: Exception) {
+            Messaging.toast(null, "Drive error: ${e.message}")
+        }
+        lastSync = s.lastSync to s.lastSyncMessage
+        busy = null
+    }
+
+    val exportFile = rememberSaveFile { f ->
+        if (f != null) scope.launch {
+            val bytes = backup.toZip(backup.exportData())
+            withContext(Dispatchers.IO) { f.writeBytes(bytes) }
+            Messaging.toast(null, "Backup file saved: ${f.name}")
+        }
+    }
+    val importFile = rememberOpenFile { f ->
+        if (f != null) scope.launch {
+            try {
+                val n = backup.merge(backup.fromZip(withContext(Dispatchers.IO) { f.readBytes() }))
+                Messaging.toast(null, "Backup merged: $n records updated")
+            } catch (e: Exception) { Messaging.toast(null, "Could not read backup: ${e.message}") }
+        }
+    }
+
+    ScreenScaffold(title = "Settings & backup") { pad ->
+        Column(
+            Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(24.dp).widthIn(max = 760.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            busy?.let { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(it) }
+
+            SectionTitle("Google Drive backup & sync")
+            Text(
+                "Uses the same \"${BackupManager.FOLDER}\" folder as the phone app, so the PC and phones signed in to the " +
+                    "same Google account share one database. Needs a Google Cloud OAuth client of type \"Desktop app\" (docs/SETUP.md).",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Field("OAuth client ID", clientId, { clientId = it; s.driveClientId = it.trim() })
+            OutlinedTextField(clientSecret, { clientSecret = it; s.driveClientSecret = it.trim() }, label = { Text("OAuth client secret") },
+                singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+            Text(if (driveOn) "Connected to Google Drive." else "Not connected yet. Sync now opens your browser to sign in.",
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            if (lastSync.first > 0) Text("Last: ${DateFormat.getDateTimeInstance().format(Date(lastSync.first))} — ${lastSync.second}", style = MaterialTheme.typography.labelSmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(enabled = busy == null && clientId.isNotBlank(), onClick = { drive("sync") }) {
+                    Icon(Icons.Filled.CloudSync, null); Spacer(Modifier.width(6.dp)); Text(if (driveOn) "Sync now" else "Connect & sync")
+                }
+                OutlinedButton(enabled = busy == null && clientId.isNotBlank(), onClick = { drive("backup") }) { Text("Back up") }
+                OutlinedButton(enabled = busy == null && clientId.isNotBlank(), onClick = { drive("restore") }) { Text("Restore") }
+                if (driveOn) TextButton(onClick = { DesktopAuth.signOut(); driveOn = false }) { Text("Disconnect") }
+            }
+            SwitchRow("Automatic sync every 12 hours", autoSync, { autoSync = it; s.driveAutoSync = it }, "While the app is open or in the system tray")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { exportFile.launch("alumni_office_backup.zip") }) { Text("Save backup file") }
+                TextButton(onClick = { importFile.launch(arrayOf("zip")) }) { Text("Load backup file") }
+                TextButton(onClick = { Messaging.showInFolder(File(App.dataDir, "data.json")) }) { Text("Open data folder") }
+            }
+
+            SectionTitle("Windows")
+            SwitchRow("Keep running in the system tray when the window is closed", tray, { tray = it; s.keepInTray = it },
+                "Needed for automatic birthday e-mails and background sync")
+            if (startupFile != null && exePath != null) SwitchRow("Start with Windows (minimised to tray)", startup, { on ->
+                try {
+                    if (on) startupFile.writeText("@echo off\r\nstart \"\" \"$exePath\" --minimized\r\n") else startupFile.delete()
+                    startup = on
+                } catch (e: Exception) { Messaging.toast(null, "Couldn't change startup setting: ${e.message}") }
+            })
+
+            SectionTitle("Office")
+            Field("Office name (used in messages)", office, { office = it; s.officeName = it })
+
+            SectionTitle("E-mail sending (SMTP)")
+            Text("For Gmail / Google Workspace: host smtp.gmail.com, port 587, your full address, and an App Password " +
+                "(Google Account › Security › 2-Step Verification › App passwords).", style = MaterialTheme.typography.bodySmall)
+            Field("SMTP host", host, { host = it; s.smtpHost = it })
+            Field("Port (587 TLS or 465 SSL)", port, { port = it; s.smtpPort = it }, keyboard = KeyboardType.Number)
+            Field("Sender e-mail / username", user, { user = it; s.smtpUser = it }, keyboard = KeyboardType.Email)
+            OutlinedTextField(pass, { pass = it; s.smtpPassword = it }, label = { Text("App password") }, singleLine = true,
+                visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+            OutlinedButton(enabled = busy == null && user.isNotBlank() && pass.isNotBlank(), onClick = {
+                scope.launch {
+                    busy = "Sending test e-mail…"
+                    try {
+                        EmailSender.send(s, user, "Test from ${s.officeName} app", "SMTP is working. Birthday wishes and invitations can now be sent from the app.")
+                        Messaging.toast(null, "Test e-mail sent to $user")
+                    } catch (e: Exception) { Messaging.toast(null, "SMTP failed: ${e.message}") }
+                    busy = null
+                }
+            }) { Text("Send test e-mail to myself") }
+
+            SectionTitle("Birthday wishes")
+            Text("Placeholders: {name} {first_name} {department} {batch} {organisation} {office}", style = MaterialTheme.typography.labelSmall)
+            Field("E-mail subject", subject, { subject = it; s.birthdaySubject = it })
+            Field("E-mail message", body, { body = it; s.birthdayEmailBody = it }, singleLine = false, minLines = 5)
+            Field("WhatsApp message", wa, { wa = it; s.birthdayWhatsApp = it }, singleLine = false, minLines = 3)
+            SwitchRow("Send e-mail wishes automatically", auto, { auto = it; s.autoEmailBirthdays = it },
+                "Each day after the time below, the app e-mails everyone with a birthday (needs SMTP). Only one PC or phone should have this on.")
+            SelectField("Daily check time", hour, (5..22).map { it to "%02d:00".format(it) }, { hour = it; s.birthdayHour = it })
+            TextButton(onClick = {
+                scope.launch {
+                    busy = "Checking today's birthdays…"
+                    val (n, ok, fail) = AutoTasks.runBirthdays()
+                    busy = null
+                    Messaging.toast(null, "$n birthdays today" + (if (ok > 0) ", e-mailed $ok" else "") + (if (fail > 0) ", $fail failed" else ""))
+                }
+            }) { Text("Run today's birthday check now") }
+
+            SectionTitle("Donations")
+            Field("UPI ID for donations (optional)", upi, { upi = it; s.donationUpiId = it })
+            Field("Online donation page link (optional)", link, { link = it; s.donationLink = it }, keyboard = KeyboardType.Uri)
+            Spacer(Modifier.height(48.dp))
+        }
+    }
+}
