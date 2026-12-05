@@ -69,6 +69,9 @@ class Settings(context: Context) {
     var donationAppeal: String
         get() = str("donationAppeal", com.alumnioffice.kengeri.util.DEFAULT_DONATION_APPEAL); set(v) = put("donationAppeal", v)
 
+    // ---- Claude (writes annual report text) ----
+    var claudeApiKey: String get() = str("claudeApiKey", ""); set(v) = put("claudeApiKey", v.trim())
+
     // ---- Google Drive ----
     /** Google account used for Drive sync (chosen in Settings). */
     var driveAccount: String

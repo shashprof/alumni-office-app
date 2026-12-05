@@ -43,6 +43,9 @@ class Settings(dir: File) {
     var donationLink: String get() = str("donationLink", "https://feebook.southindianbank.com/FeeBookUser/org?id=655"); set(v) = put("donationLink", v)
     var donationAppeal: String get() = str("donationAppeal", com.alumnioffice.kengeri.util.DEFAULT_DONATION_APPEAL); set(v) = put("donationAppeal", v)
 
+    // ---- Claude (writes annual report text) ----
+    var claudeApiKey: String get() = str("claudeApiKey", ""); set(v) = put("claudeApiKey", v.trim())
+
     // Google Drive (desktop OAuth client)
     var driveClientId: String get() = str("driveClientId", ""); set(v) = put("driveClientId", v)
     var driveClientSecret: String get() = str("driveClientSecret", ""); set(v) = put("driveClientSecret", v)

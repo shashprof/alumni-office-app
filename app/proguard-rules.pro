@@ -22,3 +22,13 @@
 -dontwarn org.conscrypt.**
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
+# Claude API (anthropic-java ships its own rules; these keep the Jackson model classes whole)
+-keep class com.anthropic.** { *; }
+-keep class com.fasterxml.jackson.** { *; }
+-keep class kotlin.Metadata { *; }
+-keepattributes Signature, RuntimeVisibleAnnotations, RuntimeVisibleParameterAnnotations, AnnotationDefault, EnclosingMethod
+-dontwarn com.fasterxml.jackson.**
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn java.lang.management.**
+-dontwarn org.slf4j.**
+-dontwarn kotlin.reflect.jvm.internal.**

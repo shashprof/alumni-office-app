@@ -62,7 +62,8 @@ android {
     buildFeatures { compose = true }
     packaging {
         resources {
-            excludes += listOf("META-INF/*.md", "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/DEPENDENCIES")
+            excludes += listOf("META-INF/*.md", "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/DEPENDENCIES",
+                "META-INF/versions/9/OSGI-INF/MANIFEST.MF", "META-INF/versions/*/module-info.class", "META-INF/FastDoubleParser-*")
         }
     }
 }
@@ -106,4 +107,6 @@ dependencies {
     // SMTP e-mail (automatic birthday wishes and invitations)
     implementation("com.sun.mail:android-mail:1.6.7")
     implementation("com.sun.mail:android-activation:1.6.7")
+    // Claude API (writes the annual report text when an API key is set)
+    implementation("com.anthropic:anthropic-java:3.17.0")
 }

@@ -29,6 +29,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.sun.mail:javax.mail:1.6.2")
+    implementation("com.anthropic:anthropic-java:3.17.0")
 }
 
 compose.desktop {

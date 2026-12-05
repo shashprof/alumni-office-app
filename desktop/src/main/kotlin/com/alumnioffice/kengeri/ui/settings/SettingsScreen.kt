@@ -52,6 +52,7 @@ fun SettingsScreen(nav: NavHostController) {
     var upi by remember { mutableStateOf(s.donationUpiId) }
     var link by remember { mutableStateOf(s.donationLink) }
     var appeal by remember { mutableStateOf(s.donationAppeal) }
+    var claudeKey by remember { mutableStateOf(s.claudeApiKey) }
     var clientId by remember { mutableStateOf(s.driveClientId) }
     var clientSecret by remember { mutableStateOf(s.driveClientSecret) }
     var driveOn by remember { mutableStateOf(s.driveConnected) }
@@ -188,6 +189,12 @@ fun SettingsScreen(nav: NavHostController) {
             Text("Shared from Endowment › Share donation appeal and from each fund. Placeholders: {link} (donation page), {upi}, {fund}, {office}. A line whose placeholder is empty is left out, so set the donation link above.",
                 style = MaterialTheme.typography.labelSmall)
             TextButton(onClick = { appeal = com.alumnioffice.kengeri.util.DEFAULT_DONATION_APPEAL; s.donationAppeal = appeal }) { Text("Reset appeal to the standard text") }
+
+            SectionTitle("Claude (AI writing for the annual report)")
+            OutlinedTextField(claudeKey, { claudeKey = it; s.claudeApiKey = it }, label = { Text("Claude API key") }, singleLine = true,
+                placeholder = { Text("sk-ant-…") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+            Text("Optional. With a key, Claude writes the descriptions, summaries and photo captions of the Annual Alumni Report. Get a key at console.anthropic.com › API keys; each report costs a small amount, billed to that account. Only totals, the activity-report text and the activity photos are sent, never alumni names, phone numbers or e-mails. Without a key the report uses standard text.",
+                style = MaterialTheme.typography.labelSmall)
             Spacer(Modifier.height(48.dp))
         }
     }

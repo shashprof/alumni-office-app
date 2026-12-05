@@ -194,6 +194,7 @@ fun ReportsScreen(nav: NavHostController) {
                 TextButton(onClick = { selected = if (selected.size == shown.size) emptySet() else shown.map { it.id }.toSet() },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onPrimary)) { Text(if (selected.size == shown.size && shown.isNotEmpty()) "Clear" else "Select all") }
             } else {
+                IconButton(onClick = { nav.navigate("annual-report") }) { Icon(Icons.Filled.Summarize, "Annual alumni report") }
                 IconButton(enabled = reports.isNotEmpty(), onClick = { monthPicker = true }) { Icon(Icons.Filled.CalendarMonth, "Month-wise slides") }
                 IconButton(enabled = reports.isNotEmpty(), onClick = { selecting = true; selected = shown.map { it.id }.toSet() }) { Icon(Icons.Filled.Slideshow, "Make slides of several activities") }
                 IconButton(onClick = importDocx) { Icon(Icons.Filled.FileOpen, "Import a .docx report") }

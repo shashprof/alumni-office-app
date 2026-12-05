@@ -117,6 +117,21 @@ month's activities (the month is read from each report's Date/s, or its event's 
 `desktop/src/main/resources/`), made from the office's presentation template with
 `.github/scripts/make_slides_template.py`, which removes the sample slides and keeps the masters.
 
+### Annual Alumni Report
+
+Home › **Annual alumni report** (or the report button on the reports list). Choose an academic year
+(June–May), financial year (April–March) or calendar year, then **Make annual report**. The Word file,
+on the office report template, has a cover, foreword, "the year at a glance" (totals and charts by month
+and type), the alumni community (department table, batch chart, volunteers), every activity report of the
+year with its photos and captions, endowment and giving (fund-wise table), staying connected (birthday
+greetings, jobs, news) and looking ahead. Open it in Word to edit, download, share or save it to Drive.
+
+**Claude writes the descriptions** when a Claude API key is set in Settings › *Claude (AI writing)*.
+Create the key at <https://console.anthropic.com> › API keys; usage is billed to that Anthropic account.
+Claude receives the totals, the activity-report text and the activity photos (so captions match the
+pictures), and never alumni names, phone numbers, e-mails or donor names. Without a key, or if the call
+fails, the report uses standard text built from the figures.
+
 ## Sync troubleshooting (phone ↔ PC)
 
 After **Sync now**, the app shows what it found, for example
