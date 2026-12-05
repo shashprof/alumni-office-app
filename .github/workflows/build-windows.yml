@@ -57,8 +57,8 @@ jobs:
           click 40 520; shot 13-settings
           grep -iE "exception|error" run.log | head -50 || true
           cp run.log shots/run.log
-      - name: Publish screenshots (pre-release, for checking)
-        if: always()
+      - name: Publish screenshots (pre-release, only for manual runs)
+        if: always() && github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
