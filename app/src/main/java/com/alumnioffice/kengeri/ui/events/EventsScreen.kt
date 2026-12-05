@@ -40,6 +40,7 @@ fun EventsScreen(nav: NavHostController) {
 
     ScreenScaffold(
         title = "Events & flyers",
+        actions = { IconButton(onClick = { nav.navigate("eventsDashboard") }) { Icon(Icons.Filled.Insights, "Events dashboard and reports") } },
         fab = {
             ExtendedFloatingActionButton(onClick = { nav.navigate("eventEdit/new") },
                 icon = { Icon(Icons.Filled.AddPhotoAlternate, null) }, text = { Text("New event") })

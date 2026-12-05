@@ -51,6 +51,8 @@ jobs:
           click 40 220; shot 07-birthdays
           click 40 280; shot 08-events
           click 400 150; shot 09-event-detail
+          for t in 1 2 3 4 5 6 7 8; do click $((150 + t * 120)) 100; shot 09-tab-$t; done
+          click 40 280; sleep 1; click 1200 60; shot 09z-events-dashboard
           click 40 340; shot 10-reports
           click 400 200; shot 10b-report-edit
           click 40 400; shot 11-jobs

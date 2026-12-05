@@ -67,6 +67,12 @@ object AutoTasks {
                     }
                 } catch (_: Exception) {}
                 try {
+                    if (s.lastEventAutomation != today() && LocalTime.now().hour >= s.birthdayHour) {
+                        val summary = com.alumnioffice.kengeri.events.EventAutomation.run(App.db, s, com.alumnioffice.kengeri.reports.ReportFiles.docsDir(null))
+                        if (summary.isNotBlank()) notify("Event automation", summary.lines().take(4).joinToString("\n"))
+                    }
+                } catch (_: Exception) {}
+                try {
                     if (s.driveAutoSync && s.driveConnected && System.currentTimeMillis() - s.lastSync > 12 * 3600_000L) {
                         DesktopAuth.token()?.let { BackupManager().sync(it) }
                     }

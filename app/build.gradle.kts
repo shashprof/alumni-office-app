@@ -109,4 +109,7 @@ dependencies {
     implementation("com.sun.mail:android-activation:1.6.7")
     // Claude API (writes the annual report text when an API key is set)
     implementation("com.anthropic:anthropic-java:3.17.0")
+    // QR codes: tickets (core) and the camera scanner for check-in
+    implementation("com.google.zxing:core:3.5.3")
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0") { isTransitive = false }
 }

@@ -63,6 +63,7 @@ fun AlumniEditScreen(nav: NavHostController, id: String, deptArg: String) {
             Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            AlumniPhotoEditor(a) { a = a.copy(photo = it) }
             SectionTitle("Academic")
             Field("Full name *", a.name, { a = a.copy(name = it) })
             Field("Register number", a.registerNo, { a = a.copy(registerNo = it) })

@@ -21,6 +21,7 @@ import com.alumnioffice.kengeri.ui.community.OpportunitiesScreen
 import com.alumnioffice.kengeri.ui.endowment.EndowmentScreen
 import com.alumnioffice.kengeri.ui.endowment.FundDetailScreen
 import com.alumnioffice.kengeri.ui.events.EventDetailScreen
+import com.alumnioffice.kengeri.ui.events.EventsDashboardScreen
 import com.alumnioffice.kengeri.ui.events.EventEditScreen
 import com.alumnioffice.kengeri.ui.events.EventsScreen
 import com.alumnioffice.kengeri.ui.home.HomeScreen
@@ -65,7 +66,7 @@ fun AppNav(nav: NavHostController = remember { NavHostController() }) {
     val activeTab = when (top) {
         "dept", "alumniEdit" -> "alumni"
         "fund" -> "endowment"
-        "event", "eventEdit" -> "events"
+        "event", "eventEdit", "eventsDashboard" -> "events"
         "report", "annual-report" -> "reports"
         else -> top
     }
@@ -95,6 +96,7 @@ fun AppNav(nav: NavHostController = remember { NavHostController() }) {
                         "birthdays" -> BirthdayScreen(nav)
                         "events" -> EventsScreen(nav)
                         "event" -> EventDetailScreen(nav, parts.getOrElse(1) { "" })
+                        "eventsDashboard" -> EventsDashboardScreen(nav)
                         "eventEdit" -> EventEditScreen(nav, parts.getOrElse(1) { "new" })
                         "reports" -> ReportsScreen(nav)
                         "annual-report" -> AnnualReportScreen(nav)

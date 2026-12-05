@@ -69,6 +69,26 @@ class Settings(context: Context) {
     var donationAppeal: String
         get() = str("donationAppeal", com.alumnioffice.kengeri.util.DEFAULT_DONATION_APPEAL); set(v) = put("donationAppeal", v)
 
+    // ---- Events: certificates, gateways and automation ----
+    var institutionName: String get() = str("institutionName", "CHRIST (Deemed to be University), Bangalore"); set(v) = put("institutionName", v)
+    var certSignatory: String get() = str("certSignatory", ""); set(v) = put("certSignatory", v)
+    var certDesignation: String get() = str("certDesignation", ""); set(v) = put("certDesignation", v)
+    /** SMS gateway URL with {phone} and {message}, e.g. from an SMS provider's HTTP API. Blank = use the phone's SMS app. */
+    var smsGatewayUrl: String get() = str("smsGatewayUrl", ""); set(v) = put("smsGatewayUrl", v.trim())
+    /** WhatsApp Business API URL with {phone} and {message}. Blank = open WhatsApp chats one by one. */
+    var whatsAppGatewayUrl: String get() = str("waGatewayUrl", ""); set(v) = put("waGatewayUrl", v.trim())
+    var autoConfirm: Boolean get() = str("evAutoConfirm", "true") == "true"; set(v) = put("evAutoConfirm", v.toString())
+    var autoFormSync: Boolean get() = str("evAutoFormSync", "true") == "true"; set(v) = put("evAutoFormSync", v.toString())
+    /** Days before the event to send reminders, e.g. "7,1". Blank = no reminders. */
+    var reminderDays: String get() = str("evReminderDays", "7,1"); set(v) = put("evReminderDays", v)
+    var autoVolunteerNotify: Boolean get() = str("evAutoVolunteer", "true") == "true"; set(v) = put("evAutoVolunteer", v.toString())
+    var autoTaskReminders: Boolean get() = str("evAutoTasks", "true") == "true"; set(v) = put("evAutoTasks", v.toString())
+    var autoThanks: Boolean get() = str("evAutoThanks", "false") == "true"; set(v) = put("evAutoThanks", v.toString())
+    var autoCertificates: Boolean get() = str("evAutoCerts", "false") == "true"; set(v) = put("evAutoCerts", v.toString())
+    /** Days after the event to send the follow-up (feedback request); 0 = off. */
+    var followUpDays: Int get() = str("evFollowUpDays", "2").toIntOrNull() ?: 2; set(v) = put("evFollowUpDays", v.toString())
+    var lastEventAutomation: String get() = str("evLastRun", ""); set(v) = put("evLastRun", v)
+
     // ---- Claude (writes annual report text) ----
     var claudeApiKey: String get() = str("claudeApiKey", ""); set(v) = put("claudeApiKey", v.trim())
 

@@ -215,6 +215,38 @@ fun SettingsScreen(nav: NavHostController) {
                 style = MaterialTheme.typography.labelSmall)
             TextButton(onClick = { appeal = com.alumnioffice.kengeri.util.DEFAULT_DONATION_APPEAL; s.donationAppeal = appeal }) { Text("Reset appeal to the standard text") }
 
+            SectionTitle("Events: automation, messaging & certificates")
+            var evInst by remember { mutableStateOf(s.institutionName) }
+            var evSig by remember { mutableStateOf(s.certSignatory) }
+            var evDes by remember { mutableStateOf(s.certDesignation) }
+            var evSms by remember { mutableStateOf(s.smsGatewayUrl) }
+            var evWa by remember { mutableStateOf(s.whatsAppGatewayUrl) }
+            var evRem by remember { mutableStateOf(s.reminderDays) }
+            var evFollow by remember { mutableStateOf(s.followUpDays.toString()) }
+            var evConfirm by remember { mutableStateOf(s.autoConfirm) }
+            var evForm by remember { mutableStateOf(s.autoFormSync) }
+            var evVol by remember { mutableStateOf(s.autoVolunteerNotify) }
+            var evTask by remember { mutableStateOf(s.autoTaskReminders) }
+            var evThanks by remember { mutableStateOf(s.autoThanks) }
+            var evCerts by remember { mutableStateOf(s.autoCertificates) }
+            Text("Runs every morning (and from an event's Overview › Run automation now). E-mails need the SMTP settings above. Each person gets each message once.",
+                style = MaterialTheme.typography.labelSmall)
+            SwitchRow("Import new Google Form registrations", evForm, { evForm = it; s.autoFormSync = it })
+            SwitchRow("Registration confirmation with QR ticket", evConfirm, { evConfirm = it; s.autoConfirm = it })
+            Field("Reminder e-mails, days before the event (e.g. 7,1)", evRem, { evRem = it; s.reminderDays = it })
+            SwitchRow("Notify volunteers of their role", evVol, { evVol = it; s.autoVolunteerNotify = it })
+            SwitchRow("Remind task owners a day before the deadline", evTask, { evTask = it; s.autoTaskReminders = it })
+            SwitchRow("After completion: thank-you e-mail to attendees", evThanks, { evThanks = it; s.autoThanks = it })
+            SwitchRow("After completion: e-mail participation certificates", evCerts, { evCerts = it; s.autoCertificates = it })
+            Field("Follow-up / feedback request, days after completion (0 = off)", evFollow, { evFollow = it.filter { ch -> ch.isDigit() }.take(2); s.followUpDays = evFollow.toIntOrNull() ?: 0 }, keyboard = KeyboardType.Number)
+            Field("Institution name on certificates", evInst, { evInst = it; s.institutionName = it })
+            Field("Certificate signatory (name)", evSig, { evSig = it; s.certSignatory = it })
+            Field("Signatory designation", evDes, { evDes = it; s.certDesignation = it })
+            Field("SMS gateway URL (optional)", evSms, { evSms = it; s.smsGatewayUrl = it }, keyboard = KeyboardType.Uri)
+            Field("WhatsApp Business API URL (optional)", evWa, { evWa = it; s.whatsAppGatewayUrl = it }, keyboard = KeyboardType.Uri)
+            Text("Gateways: paste your provider's HTTP API link with {phone} and {message} where the number (91XXXXXXXXXX) and text go, for example https://api.provider.in/send?apikey=KEY&to={phone}&text={message}. Leave blank to use the phone's SMS app and WhatsApp chats.",
+                style = MaterialTheme.typography.labelSmall)
+
             SectionTitle("Claude (AI writing for the annual report)")
             OutlinedTextField(claudeKey, { claudeKey = it; s.claudeApiKey = it }, label = { Text("Claude API key") }, singleLine = true,
                 placeholder = { Text("sk-ant-…") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())

@@ -11,9 +11,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [
         Department::class, Alumni::class, EndowmentFund::class, Contribution::class,
         Disbursement::class, AlumniEvent::class, Rsvp::class, Opportunity::class,
-        NewsPost::class, WishLog::class, ActivityReport::class,
+        NewsPost::class, WishLog::class, ActivityReport::class, EventItem::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -24,12 +24,22 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun community(): CommunityDao
     abstract fun wishes(): WishDao
     abstract fun reports(): ReportDao
+    abstract fun eventItems(): EventItemDao
 
     companion object {
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "alumni_office.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
+
+        /** v3 adds event management items (registrations, budget, resources, tasks, agenda, files, feedback) and alumni photos. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `event_items` (`id` TEXT NOT NULL,`eventId` TEXT NOT NULL,`kind` TEXT NOT NULL,`title` TEXT NOT NULL,`person` TEXT NOT NULL,`email` TEXT NOT NULL,`phone` TEXT NOT NULL,`alumniId` TEXT NOT NULL,`category` TEXT NOT NULL,`status` TEXT NOT NULL,`amount` REAL NOT NULL,`amount2` REAL NOT NULL,`date` TEXT NOT NULL,`time` TEXT NOT NULL,`endTime` TEXT NOT NULL,`sortOrder` INTEGER NOT NULL,`code` TEXT NOT NULL,`notes` TEXT NOT NULL,`file` TEXT NOT NULL,`data` TEXT NOT NULL,`updatedAt` INTEGER NOT NULL,`deleted` INTEGER NOT NULL,PRIMARY KEY(`id`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_event_items_eventId` ON `event_items` (`eventId`)")
+                db.execSQL("ALTER TABLE `alumni` ADD COLUMN `photo` TEXT NOT NULL DEFAULT ''")
+            }
+        }
 
         /** v2 adds activity reports. */
         val MIGRATION_1_2 = object : Migration(1, 2) {

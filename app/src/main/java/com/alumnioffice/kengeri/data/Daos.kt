@@ -181,3 +181,20 @@ interface ReportDao {
     @Upsert suspend fun upsert(item: ActivityReport)
     @Upsert suspend fun upsertAll(items: List<ActivityReport>)
 }
+
+@Dao
+interface EventItemDao {
+    @Query("SELECT * FROM event_items WHERE deleted = 0 AND eventId = :eventId ORDER BY sortOrder, date, time, updatedAt")
+    fun observeFor(eventId: String): Flow<List<EventItem>>
+
+    @Query("SELECT * FROM event_items WHERE deleted = 0")
+    fun observeLive(): Flow<List<EventItem>>
+
+    @Query("SELECT * FROM event_items WHERE deleted = 0 AND eventId = :eventId ORDER BY sortOrder, date, time, updatedAt")
+    suspend fun forEvent(eventId: String): List<EventItem>
+
+    @Query("SELECT * FROM event_items") suspend fun all(): List<EventItem>
+    @Query("SELECT * FROM event_items WHERE id = :id") suspend fun get(id: String): EventItem?
+    @Upsert suspend fun upsert(item: EventItem)
+    @Upsert suspend fun upsertAll(items: List<EventItem>)
+}

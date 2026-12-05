@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.serializer
 import java.util.UUID
 
 /*
@@ -42,6 +43,7 @@ data class Alumni(
     val city: String = "",
     val country: String = "India",
     val linkedin: String = "",
+    val photo: String = "",              // file name in alumni_photos (from the gallery/PC or an image link)
     // Engagement (ideas taken from IIT alumni apps: mentorship, guest talks, placements)
     val willingToMentor: Boolean = false,
     val guestLecture: Boolean = false,
@@ -216,3 +218,45 @@ fun ActivityReport.withPhotos(l: List<String>) = copy(photos = l.joinToString("|
 data class IdCount(val key: String, val cnt: Int)
 data class IdTotal(val key: String, val total: Double)
 data class MonthTotal(val month: String, val total: Double)
+
+/**
+ * Everything planned or recorded for one event: registrations, form fields, budget lines, expenses,
+ * sponsors, resources, tasks, agenda sessions, files, feedback and messages sent. [kind] says which
+ * (see EventKinds); the generic columns are reused with kind-specific meaning, and [data] holds
+ * extra values as a JSON object of strings (custom form answers, automation flags).
+ */
+@Serializable
+@Entity(tableName = "event_items", indices = [Index("eventId")])
+data class EventItem(
+    @PrimaryKey val id: String = newId(),
+    val eventId: String,
+    val kind: String,
+    val title: String = "",
+    val person: String = "",
+    val email: String = "",
+    val phone: String = "",
+    val alumniId: String = "",
+    val category: String = "",
+    val status: String = "",
+    val amount: Double = 0.0,
+    val amount2: Double = 0.0,
+    val date: String = "",
+    val time: String = "",
+    val endTime: String = "",
+    val sortOrder: Int = 0,
+    val code: String = "",
+    val notes: String = "",
+    val file: String = "",
+    val data: String = "{}",
+    val updatedAt: Long = now(),
+    val deleted: Boolean = false,
+)
+
+private val itemJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+private val mapSer = kotlinx.serialization.builtins.MapSerializer(String.serializer(), String.serializer())
+
+val EventItem.dataMap: Map<String, String> get() = try { itemJson.decodeFromString(mapSer, data) } catch (e: Exception) { emptyMap() }
+fun EventItem.flag(key: String): String = dataMap[key] ?: ""
+fun EventItem.withData(vararg kv: Pair<String, String>): EventItem =
+    copy(data = itemJson.encodeToString(mapSer, dataMap + kv), updatedAt = now())
+fun EventItem.withDataMap(m: Map<String, String>): EventItem = copy(data = itemJson.encodeToString(mapSer, m), updatedAt = now())

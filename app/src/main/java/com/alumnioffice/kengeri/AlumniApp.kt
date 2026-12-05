@@ -19,6 +19,9 @@ class AppContainer(context: Context) {
     val settings = Settings(context)
     val flyersDir: File = File(context.filesDir, "flyers").apply { mkdirs() }
     val reportPhotosDir: File = File(context.filesDir, "report_photos").apply { mkdirs() }
+    val alumniPhotosDir: File = File(context.filesDir, "alumni_photos").apply { mkdirs() }
+    /** Event documents, photos, brochures and certificates (videos over 25 MB are not put in the Drive backup). */
+    val eventFilesDir: File = File(context.filesDir, "event_files").apply { mkdirs() }
 }
 
 class AlumniApp : Application() {

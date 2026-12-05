@@ -16,6 +16,9 @@ object App {
     val settings = Settings(dataDir)
     val flyersDir: File = File(dataDir, "flyers").apply { mkdirs() }
     val reportPhotosDir: File = File(dataDir, "report_photos").apply { mkdirs() }
+    val alumniPhotosDir: File = File(dataDir, "alumni_photos").apply { mkdirs() }
+    /** Event documents, photos, brochures and certificates (videos over 25 MB are not put in the Drive backup). */
+    val eventFilesDir: File = File(dataDir, "event_files").apply { mkdirs() }
     val cacheDir: File = File(dataDir, "exports").apply { mkdirs() }
 }
 

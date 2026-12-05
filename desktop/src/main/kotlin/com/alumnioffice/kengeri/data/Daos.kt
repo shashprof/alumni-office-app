@@ -13,6 +13,7 @@ class Db(val store: Store) {
     private val community = CommunityDao()
     private val wishes = WishDao()
     private val reports = ReportDao()
+    private val eventItems = EventItemDao()
     fun departments() = departments
     fun alumni() = alumni
     fun funds() = funds
@@ -20,6 +21,7 @@ class Db(val store: Store) {
     fun community() = community
     fun wishes() = wishes
     fun reports() = reports
+    fun eventItems() = eventItems
 
     inner class DepartmentDao {
         fun observeAll(): Flow<List<Department>> = store.observe { x -> x.departments.filter { !it.deleted }.sortedBy { it.name.lowercase() } }
@@ -74,6 +76,8 @@ class Db(val store: Store) {
         suspend fun get(id: String) = d.events.firstOrNull { it.id == id }
         fun observeRsvps(eventId: String): Flow<List<Rsvp>> = store.observe { x -> x.rsvps.filter { !it.deleted && it.eventId == eventId } }
         fun observeRsvpCounts(): Flow<List<IdCount>> = store.observe { x -> x.rsvps.filter { !it.deleted && it.status != "INVITED" }.groupBy { it.eventId }.map { IdCount(it.key, it.value.size) } }
+        suspend fun all() = d.events
+        suspend fun allRsvps() = d.rsvps
         suspend fun upsert(item: AlumniEvent) = store.update { it.copy(events = it.events.upsert(listOf(item)) { x -> x.id }) }
         suspend fun upsertRsvp(item: Rsvp) = upsertRsvps(listOf(item))
         suspend fun upsertRsvps(items: List<Rsvp>) = store.update { it.copy(rsvps = it.rsvps.upsert(items) { x -> x.id }) }
@@ -100,5 +104,16 @@ class Db(val store: Store) {
         suspend fun all() = d.reports
         suspend fun upsert(item: ActivityReport) = upsertAll(listOf(item))
         suspend fun upsertAll(items: List<ActivityReport>) = store.update { it.copy(reports = it.reports.upsert(items) { x -> x.id }) }
+    }
+
+    inner class EventItemDao {
+        private fun ord(l: List<EventItem>) = l.sortedWith(compareBy<EventItem>({ it.sortOrder }, { it.date }, { it.time }, { it.updatedAt }))
+        fun observeFor(eventId: String): Flow<List<EventItem>> = store.observe { x -> ord(x.eventItems.filter { !it.deleted && it.eventId == eventId }) }
+        fun observeLive(): Flow<List<EventItem>> = store.observe { x -> x.eventItems.filter { !it.deleted } }
+        suspend fun forEvent(eventId: String) = ord(d.eventItems.filter { !it.deleted && it.eventId == eventId })
+        suspend fun all() = d.eventItems
+        suspend fun get(id: String) = d.eventItems.firstOrNull { it.id == id }
+        suspend fun upsert(item: EventItem) = upsertAll(listOf(item))
+        suspend fun upsertAll(items: List<EventItem>) = store.update { it.copy(eventItems = it.eventItems.upsert(items) { x -> x.id }) }
     }
 }

@@ -44,6 +44,16 @@ class BackupManager(private val context: Any? = null) {
                 f.inputStream().use { it.copyTo(zip) }
                 zip.closeEntry()
             }
+            c.alumniPhotosDir.listFiles()?.filter { it.isFile }?.forEach { f ->
+                zip.putNextEntry(ZipEntry("alumniphotos/${f.name}"))
+                f.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
+            c.eventFilesDir.listFiles()?.filter { it.isFile && it.length() <= 25L * 1024 * 1024 }?.forEach { f ->
+                zip.putNextEntry(ZipEntry("eventfiles/${f.name}"))
+                f.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
             c.reportPhotosDir.listFiles()?.forEach { f ->
                 zip.putNextEntry(ZipEntry("reportphotos/${f.name}"))
                 f.inputStream().use { it.copyTo(zip) }
@@ -63,6 +73,14 @@ class BackupManager(private val context: Any? = null) {
                     e.name == "data.json" -> data = json.decodeFromString<BackupData>(zip.readBytes().decodeToString())
                     e.name.startsWith("flyers/") && !e.isDirectory -> {
                         val target = File(c.flyersDir, File(e.name).name) // name only: no path traversal
+                        if (!target.exists()) target.outputStream().use { zip.copyTo(it) }
+                    }
+                    e.name.startsWith("alumniphotos/") && !e.isDirectory -> {
+                        val target = File(c.alumniPhotosDir, File(e.name).name)
+                        if (!target.exists()) target.outputStream().use { zip.copyTo(it) }
+                    }
+                    e.name.startsWith("eventfiles/") && !e.isDirectory -> {
+                        val target = File(c.eventFilesDir, File(e.name).name)
                         if (!target.exists()) target.outputStream().use { zip.copyTo(it) }
                     }
                     e.name.startsWith("reportphotos/") && !e.isDirectory -> {
@@ -99,6 +117,7 @@ class BackupManager(private val context: Any? = null) {
                 news = m(remote.news, local.news, { it.id }, { it.updatedAt }),
                 wishLogs = m(remote.wishLogs, local.wishLogs, { it.id }, { it.updatedAt }),
                 reports = m(remote.reports, local.reports, { it.id }, { it.updatedAt }),
+                eventItems = m(remote.eventItems, local.eventItems, { it.id }, { it.updatedAt }),
             )
         }
         return n

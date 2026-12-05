@@ -28,6 +28,11 @@ class BirthdayWorker(context: Context, params: WorkerParameters) : CoroutineWork
 
     override suspend fun doWork(): Result {
         val c = applicationContext.container
+        // Event automation: form imports, confirmations, reminders, volunteer/task notices, post-event mails.
+        try {
+            if (c.settings.lastEventAutomation != com.alumnioffice.kengeri.util.today())
+                com.alumnioffice.kengeri.events.EventAutomation.run(c.db, c.settings, java.io.File(applicationContext.filesDir, "reports").apply { mkdirs() })
+        } catch (e: Exception) { }
         val list = birthdaysToday(c.db)
         if (list.isEmpty()) return Result.success()
 

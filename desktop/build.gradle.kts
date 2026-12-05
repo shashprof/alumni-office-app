@@ -30,6 +30,7 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.sun.mail:javax.mail:1.6.2")
     implementation("com.anthropic:anthropic-java:3.17.0")
+    implementation("com.google.zxing:core:3.5.3")
 }
 
 compose.desktop {

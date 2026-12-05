@@ -182,7 +182,7 @@ fun AlumniRow(
             val line2 = listOf(a.designation, a.organisation, a.city).filter { it.isNotBlank() }.joinToString(", ")
             Text(listOf(line1, line2).filter { it.isNotBlank() }.joinToString("\n"), maxLines = 2, overflow = TextOverflow.Ellipsis)
         },
-        leadingContent = if (selecting) { { Checkbox(checked = checked, onCheckedChange = { onClick() }) } } else null,
+        leadingContent = if (selecting) { { Checkbox(checked = checked, onCheckedChange = { onClick() }) } } else { { AlumniAvatar(a) } },
         trailingContent = {
             if (!selecting) Row {
                 if (a.phone.isNotBlank()) IconButton(onClick = { Messaging.whatsApp(ctx, a.phone, "Dear ${a.name}, ") }) {
