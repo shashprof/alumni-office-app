@@ -32,3 +32,5 @@
 -dontwarn java.lang.management.**
 -dontwarn org.slf4j.**
 -dontwarn kotlin.reflect.jvm.internal.**
+-dontwarn com.google.auto.value.**
+-dontwarn io.opentelemetry.**
