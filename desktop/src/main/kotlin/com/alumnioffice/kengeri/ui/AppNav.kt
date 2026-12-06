@@ -22,6 +22,7 @@ import com.alumnioffice.kengeri.ui.endowment.EndowmentScreen
 import com.alumnioffice.kengeri.ui.endowment.FundDetailScreen
 import com.alumnioffice.kengeri.ui.events.EventDetailScreen
 import com.alumnioffice.kengeri.ui.events.EventsDashboardScreen
+import com.alumnioffice.kengeri.ui.execom.ExecomScreen
 import com.alumnioffice.kengeri.ui.events.EventEditScreen
 import com.alumnioffice.kengeri.ui.events.EventsScreen
 import com.alumnioffice.kengeri.ui.home.HomeScreen
@@ -97,6 +98,7 @@ fun AppNav(nav: NavHostController = remember { NavHostController() }) {
                         "events" -> EventsScreen(nav)
                         "event" -> EventDetailScreen(nav, parts.getOrElse(1) { "" })
                         "eventsDashboard" -> EventsDashboardScreen(nav)
+                        "execom" -> ExecomScreen(nav)
                         "eventEdit" -> EventEditScreen(nav, parts.getOrElse(1) { "new" })
                         "reports" -> ReportsScreen(nav)
                         "annual-report" -> AnnualReportScreen(nav)

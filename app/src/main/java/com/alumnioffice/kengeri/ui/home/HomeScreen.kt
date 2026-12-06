@@ -82,6 +82,7 @@ fun HomeScreen(nav: NavHostController) {
                 Triple("Events & flyers", Icons.Filled.Event) { nav.goTab("events") },
                 Triple("Activity reports", Icons.Filled.Description) { nav.navigate("reports") },
                 Triple("Annual alumni report", Icons.Filled.Summarize) { nav.navigate("annual-report") },
+                Triple("Office bearers (Execom)", Icons.Filled.Groups) { nav.navigate("execom") },
                 Triple("Jobs board (${jobs.size})", Icons.Filled.Work) { nav.navigate("jobs") },
                 Triple("News & achievements", Icons.Filled.Newspaper) { nav.navigate("news") },
                 Triple("Mentor register", Icons.Filled.School) { nav.navigate("mentors") },

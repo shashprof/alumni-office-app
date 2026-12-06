@@ -25,6 +25,7 @@ import com.alumnioffice.kengeri.ui.endowment.EndowmentScreen
 import com.alumnioffice.kengeri.ui.endowment.FundDetailScreen
 import com.alumnioffice.kengeri.ui.events.EventDetailScreen
 import com.alumnioffice.kengeri.ui.events.EventsDashboardScreen
+import com.alumnioffice.kengeri.ui.execom.ExecomScreen
 import com.alumnioffice.kengeri.ui.events.EventEditScreen
 import com.alumnioffice.kengeri.ui.events.EventsScreen
 import com.alumnioffice.kengeri.ui.home.HomeScreen
@@ -84,6 +85,7 @@ fun AppNav(startTab: String?) {
             composable("birthdays") { BirthdayScreen(nav) }
             composable("events") { EventsScreen(nav) }
             composable("eventsDashboard") { EventsDashboardScreen(nav) }
+            composable("execom") { ExecomScreen(nav) }
             composable("event/{id}") { EventDetailScreen(nav, it.arguments?.getString("id") ?: "") }
             composable("eventEdit/{id}") { EventEditScreen(nav, it.arguments?.getString("id") ?: "new") }
             composable("reports") { ReportsScreen(nav) }
